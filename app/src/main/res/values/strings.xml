@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cycle Ops Timer</string>
+
+    <!-- Navigation -->
+    <string name="nav_timer">Timer</string>
+    <string name="nav_presets">Presets</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Timer Screen -->
+    <string name="status_ready">READY</string>
+    <string name="status_running">RUNNING</string>
+    <string name="status_paused">PAUSED</string>
+    <string name="status_completed">COMPLETED</string>
+    <string name="cycle_infinite">Cycle %1$d / ∞</string>
+    <string name="cycle_fixed">Cycle %1$d / %2$d</string>
+    <string name="phase_position">Phase %1$d of %2$d</string>
+    <string name="up_next">UP NEXT</string>
+    <string name="up_next_final">Final phase of last cycle</string>
+    <string name="up_next_next_cycle">Next cycle · %1$s</string>
+    <string name="keep_screen_on_short">Screen On</string>
+    <string name="select_preset">Select Preset</string>
+    <string name="action_start">Start</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_previous">Previous Phase</string>
+    <string name="action_next">Next Phase</string>
+    <string name="reset_confirm_title">Reset Timer?</string>
+    <string name="reset_confirm_message">This will stop the active run and reset back to Phase 1, Cycle 1.</string>
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="close">Close</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">Active Timer</string>
+    <string name="notification_channel_desc">Persistent live countdown and quick controls for the running interval timer.</string>
+    <string name="notification_title_running">%1$s · %2$s</string>
+    <string name="notification_title_paused">Paused · %1$s</string>
+    <string name="notification_text_cycle">%1$s · %2$s</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Resume</string>
+    <string name="notification_action_next">Next</string>
+    <string name="notification_action_stop">Stop</string>
+
+    <!-- Presets Screen -->
+    <string name="presets_title">Presets</string>
+    <string name="new_preset">New Preset</string>
+    <string name="edit_preset">Edit Preset</string>
+    <string name="active_badge">ACTIVE</string>
+    <string name="custom_alerts_badge">CUSTOM ALERTS</string>
+    <string name="phases_count">%1$d phases</string>
+    <string name="infinite_loop">Infinite Loop</string>
+    <string name="cycles_count">%1$d cycles</string>
+    <string name="cycle_single">1 cycle</string>
+    <string name="action_load">Load</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_move_up">Move Up</string>
+    <string name="action_move_down">Move Down</string>
+    <string name="delete_preset_title">Delete Preset?</string>
+    <string name="delete_preset_message">Delete "%1$s"? This action cannot be undone.</string>
+    <string name="cannot_delete_last_preset">At least one preset must remain saved.</string>
+    <string name="copy_suffix">Copy</string>
+
+    <!-- Preset Editor -->
+    <string name="preset_name_label">Preset Name</string>
+    <string name="preset_name_hint">e.g., Pipe Operations</string>
+    <string name="cycle_control_title">Cycle Control</string>
+    <string name="cycle_mode_infinite">Infinite Loop</string>
+    <string name="cycle_mode_fixed">Fixed Cycles</string>
+    <string name="cycles_number_label">Number of Cycles (1–99)</string>
+    <string name="phases_section_title">Phases (min. 2)</string>
+    <string name="add_phase">Add Phase</string>
+    <string name="phase_name_label">Phase Name</string>
+    <string name="phase_name_hint">e.g., Work | Pipe Up and Down</string>
+    <string name="phase_duration_label">Duration</string>
+    <string name="phase_color_label">Color Tag</string>
+    <string name="save_preset">Save Preset</string>
+    <string name="validation_preset_name">Enter a preset name.</string>
+    <string name="validation_min_phases">Add at least 2 phases.</string>
+    <string name="validation_phase_name">Every phase must have a name.</string>
+    <string name="validation_phase_duration">Every phase duration must be at least 1 second.</string>
+    <string name="per_preset_alerts_title">Custom Alert Overrides</string>
+    <string name="per_preset_alerts_desc">Override global Sound, Vibration, TTS, and Beep settings for this preset only.</string>
+    <string name="use_custom_alerts">Override Global Alerts</string>
+
+    <!-- Duration Picker -->
+    <string name="duration_picker_title">Set Phase Duration</string>
+    <string name="hours_short">HH</string>
+    <string name="minutes_short">MM</string>
+    <string name="seconds_short">SS</string>
+    <string name="apply">Apply</string>
+
+    <!-- Color Names -->
+    <string name="color_green">Green</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_red">Red</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_teal">Teal</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="section_language">Language</string>
+    <string name="lang_system">System Default</string>
+    <string name="lang_english">English</string>
+    <string name="lang_arabic">العربية</string>
+
+    <string name="section_alerts">Phase Transition Alerts</string>
+    <string name="setting_alarm_sound">Loud Alarm Sound</string>
+    <string name="setting_alarm_sound_desc">Plays on Android Alarm audio stream so it stays clearly audible.</string>
+    <string name="setting_alarm_tone">Alarm Tone</string>
+    <string name="tone_industrial_siren">Industrial Siren</string>
+    <string name="tone_dual_beep">High-Contrast Triple Beep</string>
+    <string name="tone_horn_pulse">Rig Horn Pulse</string>
+    <string name="tone_system_alarm">Device Default Alarm</string>
+    <string name="setting_vibration">Strong Vibration</string>
+    <string name="setting_vibration_desc">Heavy industrial vibration burst on every phase change.</string>
+    <string name="setting_tts">Voice Announcement (TTS)</string>
+    <string name="setting_tts_desc">Speaks the new phase name automatically in English or Arabic.</string>
+    <string name="setting_countdown_beep">5-Second Countdown Beep</string>
+    <string name="setting_countdown_beep_desc">Audible warning pips during the last 5 seconds of each phase.</string>
+    <string name="test_alert_button">Test Alert &amp; Voice</string>
+    <string name="test_tts_sample">Hold Pipe</string>
+
+    <string name="section_display">Display &amp; Lock Screen</string>
+    <string name="setting_keep_screen_on">Keep Screen On</string>
+    <string name="setting_keep_screen_on_desc">Prevent screen dimming while the timer is actively running.</string>
+    <string name="setting_show_lock_screen">Show Over Lock Screen</string>
+    <string name="setting_show_lock_screen_desc">Display the live timer screen even when the device is locked.</string>
+
+    <string name="section_reliability">Background Reliability</string>
+    <string name="battery_opt_title">Battery Optimization</string>
+    <string name="battery_opt_unrestricted">Unrestricted (Recommended)</string>
+    <string name="battery_opt_restricted">Restricted — Android may pause timer in Doze</string>
+    <string name="battery_opt_fix">Allow Unrestricted</string>
+    <string name="exact_alarm_title">Exact Phase Alarms</string>
+    <string name="exact_alarm_granted">Enabled</string>
+    <string name="exact_alarm_denied">Permission needed for Doze accuracy</string>
+    <string name="exact_alarm_fix">Enable</string>
+    <string name="notifications_perm_title">Persistent Notification</string>
+    <string name="notifications_perm_granted">Allowed</string>
+    <string name="notifications_perm_denied">Required for background timer controls</string>
+    <string name="notifications_perm_fix">Grant</string>
+
+    <string name="section_updates">App Updates (GitHub Releases)</string>
+    <string name="current_version">Installed Version: v%1$s</string>
+    <string name="setting_auto_update_check">Check on App Launch</string>
+    <string name="setting_auto_update_check_desc">Silently check GitHub Releases for a newer APK when opening the app.</string>
+    <string name="check_for_updates">Check for Updates</string>
+    <string name="checking_updates">Checking GitHub Releases…</string>
+    <string name="update_up_to_date">You are running the latest version (v%1$s).</string>
+    <string name="update_available_title">Update Available: %1$s</string>
+    <string name="update_available_banner">New version %1$s is available</string>
+    <string name="update_view">View</string>
+    <string name="update_release_notes">Release Notes</string>
+    <string name="update_no_notes">No release notes provided.</string>
+    <string name="update_download_install">Download &amp; Install Update</string>
+    <string name="update_downloading">Downloading APK… %1$d%%</string>
+    <string name="update_install_permission_needed">Allow installing updates from Cycle Ops Timer, then tap Install again.</string>
+    <string name="update_open_settings">Open Install Permission</string>
+    <string name="update_no_apk_asset">Release %1$s does not contain an APK file yet.</string>
+    <string name="update_error_prefix">Update check failed: %1$s</string>
+    <string name="update_download_failed">Download failed: %1$s</string>
+    <string name="timer_completed_tts">All cycles completed</string>
+</resources>

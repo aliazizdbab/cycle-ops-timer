@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cycle Ops Timer</string>
+
+    <!-- Navigation -->
+    <string name="nav_timer">المؤقت</string>
+    <string name="nav_presets">الإعدادات المسبقة</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Timer Screen -->
+    <string name="status_ready">جاهز</string>
+    <string name="status_running">قيد التشغيل</string>
+    <string name="status_paused">متوقف مؤقتاً</string>
+    <string name="status_completed">مكتمل</string>
+    <string name="cycle_infinite">الدورة %1$d / ∞</string>
+    <string name="cycle_fixed">الدورة %1$d / %2$d</string>
+    <string name="phase_position">المرحلة %1$d من %2$d</string>
+    <string name="up_next">المرحلة التالية</string>
+    <string name="up_next_final">المرحلة الأخيرة في الدورة الأخيرة</string>
+    <string name="up_next_next_cycle">الدورة التالية · %1$s</string>
+    <string name="keep_screen_on_short">إبقاء الشاشة</string>
+    <string name="select_preset">اختيار Preset</string>
+    <string name="action_start">بدء</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_resume">استئناف</string>
+    <string name="action_reset">إعادة ضبط</string>
+    <string name="action_stop">إيقاف</string>
+    <string name="action_previous">المرحلة السابقة</string>
+    <string name="action_next">المرحلة التالية</string>
+    <string name="reset_confirm_title">إعادة ضبط المؤقت؟</string>
+    <string name="reset_confirm_message">سيتم إيقاف التشغيل الحالي والعودة إلى المرحلة 1، الدورة 1.</string>
+    <string name="confirm">تأكيد</string>
+    <string name="cancel">إلغاء</string>
+    <string name="ok">حسناً</string>
+    <string name="close">إغلاق</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">المؤقت النشط</string>
+    <string name="notification_channel_desc">إشعار دائم يعرض العد التنازلي المباشر وأزرار التحكم السريع للمؤقت.</string>
+    <string name="notification_title_running">%1$s · %2$s</string>
+    <string name="notification_title_paused">متوقف مؤقتاً · %1$s</string>
+    <string name="notification_text_cycle">%1$s · %2$s</string>
+    <string name="notification_action_pause">إيقاف مؤقت</string>
+    <string name="notification_action_resume">استئناف</string>
+    <string name="notification_action_next">التالي</string>
+    <string name="notification_action_stop">إيقاف</string>
+
+    <!-- Presets Screen -->
+    <string name="presets_title">الإعدادات المسبقة (Presets)</string>
+    <string name="new_preset">إنشاء Preset جديد</string>
+    <string name="edit_preset">تعديل Preset</string>
+    <string name="active_badge">نشط</string>
+    <string name="custom_alerts_badge">تنبيهات مخصصة</string>
+    <string name="phases_count">%1$d مراحل</string>
+    <string name="infinite_loop">تكرار لا نهائي</string>
+    <string name="cycles_count">%1$d دورات</string>
+    <string name="cycle_single">دورة واحدة</string>
+    <string name="action_load">تحميل</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_duplicate">نسخ</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_move_up">نقل للأعلى</string>
+    <string name="action_move_down">نقل للأسفل</string>
+    <string name="delete_preset_title">حذف الـ Preset؟</string>
+    <string name="delete_preset_message">هل تريد حذف "%1$s"؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="cannot_delete_last_preset">يجب إبقاء Preset واحد على الأقل محفوظاً.</string>
+    <string name="copy_suffix">نسخة</string>
+
+    <!-- Preset Editor -->
+    <string name="preset_name_label">اسم الـ Preset</string>
+    <string name="preset_name_hint">مثال: Pipe Operations</string>
+    <string name="cycle_control_title">التحكم بالدورات</string>
+    <string name="cycle_mode_infinite">تكرار لا نهائي</string>
+    <string name="cycle_mode_fixed">عدد دورات محدد</string>
+    <string name="cycles_number_label">عدد الدورات (1–99)</string>
+    <string name="phases_section_title">المراحل (مرحلتان على الأقل)</string>
+    <string name="add_phase">إضافة مرحلة</string>
+    <string name="phase_name_label">اسم المرحلة</string>
+    <string name="phase_name_hint">مثال: Work | Pipe Up and Down</string>
+    <string name="phase_duration_label">المدة</string>
+    <string name="phase_color_label">اللون المميز</string>
+    <string name="save_preset">حفظ الـ Preset</string>
+    <string name="validation_preset_name">يرجى إدخال اسم الـ Preset.</string>
+    <string name="validation_min_phases">يجب إضافة مرحلتين على الأقل.</string>
+    <string name="validation_phase_name">يجب إدخال اسم لكل مرحلة.</string>
+    <string name="validation_phase_duration">يجب أن تكون مدة كل مرحلة ثانية واحدة على الأقل.</string>
+    <string name="per_preset_alerts_title">تخصيص تنبيهات هذا الـ Preset</string>
+    <string name="per_preset_alerts_desc">تجاوز إعدادات الصوت والاهتزاز والنطق العامة لهذا الـ Preset فقط.</string>
+    <string name="use_custom_alerts">تجاوز التنبيهات العامة</string>
+
+    <!-- Duration Picker -->
+    <string name="duration_picker_title">تحديد مدة المرحلة</string>
+    <string name="hours_short">ساعة</string>
+    <string name="minutes_short">دقيقة</string>
+    <string name="seconds_short">ثانية</string>
+    <string name="apply">تطبيق</string>
+
+    <!-- Color Names -->
+    <string name="color_green">أخضر</string>
+    <string name="color_amber">كهرماني</string>
+    <string name="color_red">أحمر</string>
+    <string name="color_cyan">سماوي</string>
+    <string name="color_blue">أزرق</string>
+    <string name="color_orange">برتقالي</string>
+    <string name="color_purple">بنفسجي</string>
+    <string name="color_teal">فيروزي</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="section_language">اللغة</string>
+    <string name="lang_system">لغة النظام</string>
+    <string name="lang_english">English</string>
+    <string name="lang_arabic">العربية</string>
+
+    <string name="section_alerts">تنبيهات انتقال المراحل</string>
+    <string name="setting_alarm_sound">صوت منبه عالٍ</string>
+    <string name="setting_alarm_sound_desc">يعمل عبر قناة المنبه (Alarm Stream) لضمان وضوح الصوت.</string>
+    <string name="setting_alarm_tone">نغمة المنبه</string>
+    <string name="tone_industrial_siren">صافرة صناعية</string>
+    <string name="tone_dual_beep">صفارة ثلاثية واضحة</string>
+    <string name="tone_horn_pulse">نبضة بوق ميداني</string>
+    <string name="tone_system_alarm">نغمة منبه الجهاز</string>
+    <string name="setting_vibration">اهتزاز قوي</string>
+    <string name="setting_vibration_desc">نمط اهتزاز قوي عند بداية كل مرحلة جديدة.</string>
+    <string name="setting_tts">النطق الصوتي (TTS)</string>
+    <string name="setting_tts_desc">ينطق اسم المرحلة الجديدة تلقائياً بالعربية أو الإنجليزية.</string>
+    <string name="setting_countdown_beep">تنبيه العد التنازلي آخر 5 ثوانٍ</string>
+    <string name="setting_countdown_beep_desc">نبضات صوتية تحذيرية في آخر 5 ثوانٍ من كل مرحلة.</string>
+    <string name="test_alert_button">اختبار المنبه والنطق</string>
+    <string name="test_tts_sample">تثبيت المواسير</string>
+
+    <string name="section_display">الشاشة وشاشة القفل</string>
+    <string name="setting_keep_screen_on">إبقاء الشاشة مضاءة</string>
+    <string name="setting_keep_screen_on_desc">منع انطفاء الشاشة أثناء عمل المؤقت.</string>
+    <string name="setting_show_lock_screen">العرض فوق شاشة القفل</string>
+    <string name="setting_show_lock_screen_desc">إظهار شاشة المؤقت مباشرة حتى عند قفل الهاتف.</string>
+
+    <string name="section_reliability">موثوقية العمل في الخلفية</string>
+    <string name="battery_opt_title">توفير البطارية</string>
+    <string name="battery_opt_unrestricted">غير مقيد (موصى به)</string>
+    <string name="battery_opt_restricted">مقيد — قد يوقف أندرويد المؤقت في وضع الخمول</string>
+    <string name="battery_opt_fix">إلغاء التقييد</string>
+    <string name="exact_alarm_title">المنبهات الدقيقة في الخلفية</string>
+    <string name="exact_alarm_granted">مفعّلة</string>
+    <string name="exact_alarm_denied">مطلوبة لدقة الانتقال أثناء قفل الشاشة</string>
+    <string name="exact_alarm_fix">تفعيل</string>
+    <string name="notifications_perm_title">الإشعار الدائم</string>
+    <string name="notifications_perm_granted">مسموح</string>
+    <string name="notifications_perm_denied">مطلوب لعرض العد التنازلي وأزرار التحكم</string>
+    <string name="notifications_perm_fix">سماح</string>
+
+    <string name="section_updates">تحديثات التطبيق (GitHub Releases)</string>
+    <string name="current_version">الإصدار المثبّت: v%1$s</string>
+    <string name="setting_auto_update_check">الفحص عند فتح التطبيق</string>
+    <string name="setting_auto_update_check_desc">التحقق بهدوء من وجود إصدار أحدث على GitHub عند تشغيل التطبيق.</string>
+    <string name="check_for_updates">التحقق من التحديثات</string>
+    <string name="checking_updates">جارٍ التحقق من GitHub Releases…</string>
+    <string name="update_up_to_date">تستخدم أحدث إصدار متاح (v%1$s).</string>
+    <string name="update_available_title">يتوفر تحديث جديد: %1$s</string>
+    <string name="update_available_banner">الإصدار الجديد %1$s متاح الآن</string>
+    <string name="update_view">عرض</string>
+    <string name="update_release_notes">ملاحظات الإصدار</string>
+    <string name="update_no_notes">لا توجد ملاحظات لهذا الإصدار.</string>
+    <string name="update_download_install">تنزيل وتثبيت التحديث</string>
+    <string name="update_downloading">جارٍ تنزيل ملف APK… %1$d%%</string>
+    <string name="update_install_permission_needed">اسمح بتثبيت التطبيقات من Cycle Ops Timer ثم اضغط تثبيت مجدداً.</string>
+    <string name="update_open_settings">فتح إذن التثبيت</string>
+    <string name="update_no_apk_asset">الإصدار %1$s لا يحتوي على ملف APK بعد.</string>
+    <string name="update_error_prefix">فشل التحقق من التحديثات: %1$s</string>
+    <string name="update_download_failed">فشل التنزيل: %1$s</string>
+    <string name="timer_completed_tts">اكتملت جميع الدورات</string>
+</resources>
