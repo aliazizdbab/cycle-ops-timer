@@ -89,6 +89,7 @@ fun TimerScreen(
     onReset: () -> Unit,
     onNextPhase: () -> Unit,
     onPreviousPhase: () -> Unit,
+    onAdjustRemainingMillis: (Long) -> Unit,
     onSelectPreset: (TimerPreset) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onOpenUpdateDialog: () -> Unit,
@@ -100,8 +101,6 @@ fun TimerScreen(
     val headerTint by animateColorAsState(targetValue = phaseTag.toSurfaceTint(), label = "headerTint")
 
     val upNext = remember(timerState) { TimerMath.computeUpNext(timerState) }
-    val showHours = timerState.phaseDurationMillis >= 3600_000L
-    val formattedTime = TimerMath.formatCountdown(timerState.remainingMillis, alwaysShowHours = showHours)
 
     val statusLabel = when (timerState.status) {
         TimerRunStatus.IDLE -> stringResource(R.string.status_ready)
@@ -211,14 +210,15 @@ fun TimerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         CircularCountdownGauge(
-                            formattedTime = formattedTime,
+                            remainingMillis = timerState.remainingMillis,
+                            phaseDurationMillis = timerState.phaseDurationMillis,
                             phaseName = activePhase?.name ?: timerState.preset.name,
                             statusLabel = statusLabel,
                             cycleLabel = cycleLabel,
                             phasePositionLabel = phasePosLabel,
-                            progressFraction = timerState.progressFraction,
                             accentColor = accentColor,
                             isRunning = timerState.status == TimerRunStatus.RUNNING,
+                            onAdjustRemainingMillis = onAdjustRemainingMillis,
                             compact = true
                         )
                     }
@@ -272,16 +272,17 @@ fun TimerScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     CircularCountdownGauge(
-                        formattedTime = formattedTime,
+                        remainingMillis = timerState.remainingMillis,
+                        phaseDurationMillis = timerState.phaseDurationMillis,
                         phaseName = activePhase?.name ?: timerState.preset.name,
                         statusLabel = statusLabel,
                         cycleLabel = cycleLabel,
                         phasePositionLabel = phasePosLabel,
-                        progressFraction = timerState.progressFraction,
                         accentColor = accentColor,
                         isRunning = timerState.status == TimerRunStatus.RUNNING,
+                        onAdjustRemainingMillis = onAdjustRemainingMillis,
                         compact = false,
-                        modifier = Modifier.fillMaxWidth(0.88f)
+                        modifier = Modifier.fillMaxWidth(0.90f)
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))

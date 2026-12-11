@@ -12,6 +12,8 @@
     <string name="status_running">RUNNING</string>
     <string name="status_paused">PAUSED</string>
     <string name="status_completed">COMPLETED</string>
+    <string name="status_adjusting">ADJUSTING</string>
+    <string name="drag_ring_hint">Drag ring to adjust once</string>
     <string name="cycle_infinite">Cycle %1$d / ∞</string>
     <string name="cycle_fixed">Cycle %1$d / %2$d</string>
     <string name="phase_position">Phase %1$d of %2$d</string>

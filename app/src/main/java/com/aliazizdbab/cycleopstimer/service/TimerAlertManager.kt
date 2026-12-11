@@ -36,10 +36,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
@@ -306,7 +311,11 @@ class TimerAlertManager(private val context: Context) {
         return null
     }
 
-    private suspend fun playUriWithMediaPlayer(uri: Uri, maxDurationMs: Long): Boolean {
+    private suspend fun playUriWithMediaPlayer(
+        uri: Uri,
+        maxDurationMs: Long,
+        enhancerGainMb: Int = 600
+    ): Boolean {
         val player = MediaPlayer()
         activeMediaPlayer = player
         return try {
@@ -324,11 +333,13 @@ class TimerAlertManager(private val context: Context) {
             }
             player.prepare()
 
-            runCatching {
-                val enhancer = LoudnessEnhancer(player.audioSessionId)
-                enhancer.setTargetGain(600)
-                enhancer.enabled = true
-                activeEnhancer = enhancer
+            if (enhancerGainMb > 0) {
+                runCatching {
+                    val enhancer = LoudnessEnhancer(player.audioSessionId)
+                    enhancer.setTargetGain(enhancerGainMb)
+                    enhancer.enabled = true
+                    activeEnhancer = enhancer
+                }
             }
 
             player.start()
@@ -437,6 +448,25 @@ class TimerAlertManager(private val context: Context) {
         engine.setSpeechRate(0.95f)
         engine.setPitch(1.0f)
 
+        // Primary path: synthesize TTS to a temporary WAV, normalize & boost speech loudness,
+        // and play via MediaPlayer on USAGE_ALARM with LoudnessEnhancer (+14 dB) so speech is
+        // guaranteed loud on Samsung/Xiaomi/Android devices that throttle direct TTS output.
+        val wavFile = synthesizeTtsToWav(engine, sanitized)
+        if (wavFile != null && wavFile.exists() && wavFile.length() > 44L) {
+            try {
+                amplifyWavPcmInPlace(wavFile, boostMultiplier = 2.6)
+                val played = playUriWithMediaPlayer(
+                    uri = Uri.fromFile(wavFile),
+                    maxDurationMs = 10_000L,
+                    enhancerGainMb = 1400
+                )
+                if (played) return
+            } finally {
+                runCatching { wavFile.delete() }
+            }
+        }
+
+        // Fallback path: direct TTS playback if synthesizeToFile is unsupported by the engine
         val utteranceId = UUID.randomUUID().toString()
         withTimeoutOrNull(8_000L) {
             suspendCancellableCoroutine { cont ->
@@ -473,6 +503,111 @@ class TimerAlertManager(private val context: Context) {
                 cont.invokeOnCancellation {
                     runCatching { engine.stop() }
                 }
+            }
+        }
+    }
+
+    private suspend fun synthesizeTtsToWav(engine: TextToSpeech, text: String): File? {
+        val outFile = File(context.cacheDir, "tts_${UUID.randomUUID()}.wav")
+        val utteranceId = UUID.randomUUID().toString()
+        val success = withTimeoutOrNull(5_000L) {
+            suspendCancellableCoroutine { cont ->
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) {
+                        if (id == utteranceId && cont.isActive) cont.resume(true)
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) {
+                        if (id == utteranceId && cont.isActive) cont.resume(false)
+                    }
+
+                    override fun onError(id: String?, errorCode: Int) {
+                        if (id == utteranceId && cont.isActive) cont.resume(false)
+                    }
+                })
+
+                val params = Bundle()
+                scope.launch(Dispatchers.Main) {
+                    val result = runCatching {
+                        engine.synthesizeToFile(text, params, outFile, utteranceId)
+                    }.getOrDefault(TextToSpeech.ERROR)
+                    if (result != TextToSpeech.SUCCESS && cont.isActive) {
+                        cont.resume(false)
+                    }
+                }
+
+                cont.invokeOnCancellation {
+                    runCatching { engine.stop() }
+                    runCatching { outFile.delete() }
+                }
+            }
+        } == true
+
+        return if (success && outFile.exists() && outFile.length() > 44L) {
+            outFile
+        } else {
+            runCatching { outFile.delete() }
+            null
+        }
+    }
+
+    /**
+     * Peak-normalizes and applies gentle tanh soft-limiting gain to a 16-bit PCM WAV file
+     * produced by Android TTS so spoken announcements are loud and crisp without harsh clipping.
+     */
+    private fun amplifyWavPcmInPlace(wavFile: File, boostMultiplier: Double) {
+        runCatching {
+            RandomAccessFile(wavFile, "rw").use { raf ->
+                val fileLen = raf.length()
+                if (fileLen <= 44L) return
+
+                val header = ByteArray(minOf(fileLen.toInt(), 256))
+                raf.seek(0)
+                raf.readFully(header)
+
+                // Locate "data" chunk offset safely (some TTS engines insert extra metadata chunks)
+                var dataOffset = -1
+                for (i in 12 until header.size - 8) {
+                    if (header[i] == 'd'.code.toByte() &&
+                        header[i + 1] == 'a'.code.toByte() &&
+                        header[i + 2] == 't'.code.toByte() &&
+                        header[i + 3] == 'a'.code.toByte()
+                    ) {
+                        dataOffset = i + 8
+                        break
+                    }
+                }
+                if (dataOffset < 0 || dataOffset >= fileLen) return
+
+                val pcmLen = (fileLen - dataOffset).toInt()
+                if (pcmLen <= 2) return
+                val pcmBytes = ByteArray(pcmLen)
+                raf.seek(dataOffset.toLong())
+                raf.readFully(pcmBytes)
+
+                val shortBuf = ByteBuffer.wrap(pcmBytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val sampleCount = shortBuf.remaining()
+                var maxAbs = 1
+                for (i in 0 until sampleCount) {
+                    val v = abs(shortBuf.get(i).toInt())
+                    if (v > maxAbs) maxAbs = v
+                }
+
+                // Normalize up to full scale first, then apply controlled soft-clipping gain
+                val normScale = (Short.MAX_VALUE.toDouble() / maxAbs.toDouble()).coerceAtMost(6.0)
+                val totalDrive = normScale * boostMultiplier
+                for (i in 0 until sampleCount) {
+                    val normalized = (shortBuf.get(i).toDouble() / Short.MAX_VALUE.toDouble()) * totalDrive
+                    val shaped = tanh(normalized) * 0.98
+                    val outVal = (shaped * Short.MAX_VALUE).roundToInt()
+                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                    shortBuf.put(i, outVal)
+                }
+
+                raf.seek(dataOffset.toLong())
+                raf.write(pcmBytes)
             }
         }
     }

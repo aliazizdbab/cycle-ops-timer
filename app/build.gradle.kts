@@ -36,8 +36,8 @@ android {
         applicationId = "com.aliazizdbab.cycleopstimer"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 2)
-        versionName = (System.getenv("APP_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.0.1")
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 3)
+        versionName = (System.getenv("APP_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.0.2")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

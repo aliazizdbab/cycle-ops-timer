@@ -48,12 +48,14 @@ class TimerForegroundService : Service() {
         const val ACTION_STOP = "com.aliazizdbab.cycleopstimer.action.STOP"
         const val ACTION_NEXT_PHASE = "com.aliazizdbab.cycleopstimer.action.NEXT_PHASE"
         const val ACTION_PREV_PHASE = "com.aliazizdbab.cycleopstimer.action.PREV_PHASE"
+        const val ACTION_SET_REMAINING = "com.aliazizdbab.cycleopstimer.action.SET_REMAINING"
         const val ACTION_LOAD_PRESET = "com.aliazizdbab.cycleopstimer.action.LOAD_PRESET"
         const val ACTION_SYNC_PRESET = "com.aliazizdbab.cycleopstimer.action.SYNC_PRESET"
         const val ACTION_RESTORE = "com.aliazizdbab.cycleopstimer.action.RESTORE"
         const val ACTION_ALARM_WAKEUP = "com.aliazizdbab.cycleopstimer.action.ALARM_WAKEUP"
 
         const val EXTRA_PRESET_ID = "extra_preset_id"
+        const val EXTRA_REMAINING_MILLIS = "extra_remaining_millis"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -88,6 +90,7 @@ class TimerForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         val presetId = intent?.getStringExtra(EXTRA_PRESET_ID)
+        val remainingMillisExtra = intent?.getLongExtra(EXTRA_REMAINING_MILLIS, -1L) ?: -1L
 
         // Ensure foreground promotion happens immediately on foreground-started commands
         if (action == ACTION_START || action == ACTION_RESUME || action == ACTION_RESTORE || action == ACTION_ALARM_WAKEUP || action == null) {
@@ -103,6 +106,7 @@ class TimerForegroundService : Service() {
                 ACTION_STOP -> handleStop()
                 ACTION_NEXT_PHASE -> handleNextPhase()
                 ACTION_PREV_PHASE -> handlePrevPhase()
+                ACTION_SET_REMAINING -> handleSetRemaining(remainingMillisExtra)
                 ACTION_LOAD_PRESET -> handleLoadPreset(presetId)
                 ACTION_SYNC_PRESET -> handleSyncPreset(presetId)
                 ACTION_ALARM_WAKEUP -> handleAlarmWakeup()
@@ -121,8 +125,13 @@ class TimerForegroundService : Service() {
     }
 
     private suspend fun handleStart(presetId: String?) {
+        val current = controller.timerState.value
         val preset = resolvePreset(presetId)
-        val initial = TimerMath.initialState(preset).copy(status = TimerRunStatus.RUNNING)
+        val initial = if (current.status == TimerRunStatus.IDLE && current.preset.id == preset.id) {
+            current.copy(status = TimerRunStatus.RUNNING)
+        } else {
+            TimerMath.initialState(preset).copy(status = TimerRunStatus.RUNNING)
+        }
         val nowElapsed = SystemClock.elapsedRealtime()
         phaseEndElapsedRealtimeMs = nowElapsed + initial.remainingMillis
         lastCountdownBeepSecond = -1
@@ -216,6 +225,28 @@ class TimerForegroundService : Service() {
         val current = controller.timerState.value
         val prev = TimerMath.skipToPreviousPhase(current)
         applyPhaseSwitch(prev, triggerAlerts = false)
+    }
+
+    private suspend fun handleSetRemaining(requestedMillis: Long) {
+        if (requestedMillis < 0L) return
+        val current = controller.timerState.value
+        val maxMillis = current.phaseDurationMillis.coerceAtLeast(1_000L)
+        val clamped = requestedMillis.coerceIn(1_000L, maxMillis)
+        val updated = current.copy(remainingMillis = clamped)
+
+        lastCountdownBeepSecond = -1
+        lastNotificationSeconds = -1L
+        controller.publishState(updated)
+
+        if (updated.status == TimerRunStatus.RUNNING) {
+            phaseEndElapsedRealtimeMs = SystemClock.elapsedRealtime() + clamped
+            persistSnapshot(updated)
+            scheduleExactPhaseAlarm(phaseEndElapsedRealtimeMs)
+            notificationManager.notify(NOTIFICATION_ID, buildNotification(updated))
+        } else if (updated.status == TimerRunStatus.PAUSED) {
+            persistSnapshot(updated)
+            notificationManager.notify(NOTIFICATION_ID, buildNotification(updated))
+        }
     }
 
     private suspend fun handleLoadPreset(presetId: String?) {

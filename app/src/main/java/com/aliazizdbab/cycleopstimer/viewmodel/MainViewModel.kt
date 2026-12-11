@@ -81,6 +81,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun reset() = timerController.reset()
     fun nextPhase() = timerController.nextPhase()
     fun previousPhase() = timerController.previousPhase()
+    fun adjustRemainingMillis(newRemainingMillis: Long) = timerController.adjustRemainingMillis(newRemainingMillis)
 
     fun selectPreset(preset: TimerPreset) {
         timerController.selectAndLoadPreset(preset)

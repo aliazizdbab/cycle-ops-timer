@@ -296,6 +296,7 @@ private fun CycleOpsAppRoot(
                             onReset = viewModel::reset,
                             onNextPhase = viewModel::nextPhase,
                             onPreviousPhase = viewModel::previousPhase,
+                            onAdjustRemainingMillis = viewModel::adjustRemainingMillis,
                             onSelectPreset = viewModel::selectPreset,
                             onToggleKeepScreenOn = viewModel::setKeepScreenOn,
                             onOpenUpdateDialog = viewModel::openUpdateDialog

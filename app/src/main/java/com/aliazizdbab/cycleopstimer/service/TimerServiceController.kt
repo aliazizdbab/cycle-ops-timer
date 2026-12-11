@@ -105,6 +105,27 @@ class TimerServiceController(
         }
     }
 
+    /**
+     * One-time manual adjustment of the active phase's remaining time without modifying the preset.
+     */
+    fun adjustRemainingMillis(newRemainingMillis: Long) {
+        val current = _timerState.value
+        val maxMillis = current.phaseDurationMillis.coerceAtLeast(1_000L)
+        val clamped = newRemainingMillis.coerceIn(1_000L, maxMillis)
+        if (current.status == TimerRunStatus.RUNNING || current.status == TimerRunStatus.PAUSED) {
+            val intent = Intent(context, TimerForegroundService::class.java).apply {
+                action = TimerForegroundService.ACTION_SET_REMAINING
+                putExtra(TimerForegroundService.EXTRA_REMAINING_MILLIS, clamped)
+            }
+            context.startService(intent)
+        } else {
+            _timerState.value = current.copy(
+                remainingMillis = clamped,
+                status = TimerRunStatus.IDLE
+            )
+        }
+    }
+
     fun selectAndLoadPreset(preset: TimerPreset) {
         scope.launch {
             repository.selectPreset(preset.id)
