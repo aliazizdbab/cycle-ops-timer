@@ -29,6 +29,8 @@ import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -51,6 +53,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,6 +125,7 @@ fun TimerScreen(
     )
 
     var showResetConfirm by remember { mutableStateOf(false) }
+    var isDialLocked by rememberSaveable { mutableStateOf(true) }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -203,11 +207,12 @@ fun TimerScreen(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         CircularCountdownGauge(
                             remainingMillis = timerState.remainingMillis,
@@ -218,8 +223,15 @@ fun TimerScreen(
                             phasePositionLabel = phasePosLabel,
                             accentColor = accentColor,
                             isRunning = timerState.status == TimerRunStatus.RUNNING,
+                            isAdjustmentLocked = isDialLocked,
                             onAdjustRemainingMillis = onAdjustRemainingMillis,
                             compact = true
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        DialLockTogglePill(
+                            isLocked = isDialLocked,
+                            accentColor = accentColor,
+                            onToggle = { isDialLocked = !isDialLocked }
                         )
                     }
 
@@ -280,12 +292,21 @@ fun TimerScreen(
                         phasePositionLabel = phasePosLabel,
                         accentColor = accentColor,
                         isRunning = timerState.status == TimerRunStatus.RUNNING,
+                        isAdjustmentLocked = isDialLocked,
                         onAdjustRemainingMillis = onAdjustRemainingMillis,
                         compact = false,
-                        modifier = Modifier.fillMaxWidth(0.90f)
+                        modifier = Modifier.fillMaxWidth(0.88f)
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    DialLockTogglePill(
+                        isLocked = isDialLocked,
+                        accentColor = accentColor,
+                        onToggle = { isDialLocked = !isDialLocked }
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     UpNextCard(upNext = upNext)
 
@@ -681,6 +702,50 @@ private fun SecondaryControlButton(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = IndustrialColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun DialLockTogglePill(
+    isLocked: Boolean,
+    accentColor: Color,
+    onToggle: () -> Unit
+) {
+    val pillBg = if (isLocked) IndustrialColors.SurfaceCard else accentColor.copy(alpha = 0.18f)
+    val pillBorder = if (isLocked) IndustrialColors.BorderStrong else accentColor
+    val contentTint = if (isLocked) IndustrialColors.TextSecondary else accentColor
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(pillBg)
+            .border(
+                width = if (isLocked) 1.dp else 1.5.dp,
+                color = pillBorder,
+                shape = RoundedCornerShape(999.dp)
+            )
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+            contentDescription = null,
+            tint = contentTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(
+                if (isLocked) R.string.dial_locked_label else R.string.dial_unlocked_label
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isLocked) IndustrialColors.TextSecondary else IndustrialColors.TextPrimary,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

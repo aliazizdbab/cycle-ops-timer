@@ -71,6 +71,7 @@ fun CircularCountdownGauge(
     phasePositionLabel: String,
     accentColor: Color,
     isRunning: Boolean,
+    isAdjustmentLocked: Boolean,
     onAdjustRemainingMillis: (Long) -> Unit,
     compact: Boolean = false,
     modifier: Modifier = Modifier
@@ -78,6 +79,7 @@ fun CircularCountdownGauge(
     val haptics = LocalHapticFeedback.current
     val latestRemaining by rememberUpdatedState(remainingMillis)
     val latestDuration by rememberUpdatedState(phaseDurationMillis.coerceAtLeast(1_000L))
+    val latestLocked by rememberUpdatedState(isAdjustmentLocked)
     val latestOnAdjust by rememberUpdatedState(onAdjustRemainingMillis)
 
     var isDragging by remember { mutableStateOf(false) }
@@ -148,6 +150,9 @@ fun CircularCountdownGauge(
 
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        if (latestLocked) {
+                            return@awaitEachGesture
+                        }
                         val cx = size.width / 2f
                         val cy = size.height / 2f
                         val strokePx = strokeWidthDp.toPx()
@@ -243,29 +248,31 @@ fun CircularCountdownGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Draggable rotary handle knob at the active arc tip
-            val knobAngleRad = ((-90f + remainingSweep) * PI / 180.0)
-            val knobCenter = Offset(
-                x = center.x + (arcRadius * cos(knobAngleRad)).toFloat(),
-                y = center.y + (arcRadius * sin(knobAngleRad)).toFloat()
-            )
-            if (isDragging) {
+            // Draggable rotary handle knob at the active arc tip (shown only when unlocked)
+            if (!isAdjustmentLocked) {
+                val knobAngleRad = ((-90f + remainingSweep) * PI / 180.0)
+                val knobCenter = Offset(
+                    x = center.x + (arcRadius * cos(knobAngleRad)).toFloat(),
+                    y = center.y + (arcRadius * sin(knobAngleRad)).toFloat()
+                )
+                if (isDragging) {
+                    drawCircle(
+                        color = animatedAccent.copy(alpha = 0.35f),
+                        radius = strokePx * 1.15f,
+                        center = knobCenter
+                    )
+                }
                 drawCircle(
-                    color = animatedAccent.copy(alpha = 0.35f),
-                    radius = strokePx * 1.15f,
+                    color = Color.White,
+                    radius = if (isDragging) strokePx * 0.72f else strokePx * 0.56f,
+                    center = knobCenter
+                )
+                drawCircle(
+                    color = animatedAccent,
+                    radius = if (isDragging) strokePx * 0.42f else strokePx * 0.32f,
                     center = knobCenter
                 )
             }
-            drawCircle(
-                color = Color.White,
-                radius = if (isDragging) strokePx * 0.72f else strokePx * 0.56f,
-                center = knobCenter
-            )
-            drawCircle(
-                color = animatedAccent,
-                radius = if (isDragging) strokePx * 0.42f else strokePx * 0.32f,
-                center = knobCenter
-            )
         }
 
         Column(
@@ -335,18 +342,6 @@ fun CircularCountdownGauge(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-
-            if (!compact) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.drag_ring_hint),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = IndustrialColors.TextMuted,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }
