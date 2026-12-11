@@ -182,7 +182,10 @@ object TimerMath {
                 vibrationEnabled = overrides.vibrationEnabled,
                 ttsEnabled = overrides.ttsEnabled,
                 countdownBeepEnabled = overrides.countdownBeepEnabled,
-                alarmTone = overrides.alarmTone
+                alarmTone = overrides.alarmTone,
+                customRingtoneUri = overrides.customRingtoneUri ?: settings.customRingtoneUri,
+                alertVolumePercent = settings.alertVolumePercent,
+                overrideAlarmVolume = settings.overrideAlarmVolume
             )
         } else {
             EffectiveAlertConfig(
@@ -190,7 +193,10 @@ object TimerMath {
                 vibrationEnabled = settings.vibrationEnabled,
                 ttsEnabled = settings.ttsEnabled,
                 countdownBeepEnabled = settings.countdownBeepEnabled,
-                alarmTone = settings.alarmTone
+                alarmTone = settings.alarmTone,
+                customRingtoneUri = settings.customRingtoneUri,
+                alertVolumePercent = settings.alertVolumePercent,
+                overrideAlarmVolume = settings.overrideAlarmVolume
             )
         }
     }

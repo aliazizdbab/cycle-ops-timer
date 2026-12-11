@@ -37,6 +37,10 @@
     <!-- Notification -->
     <string name="notification_channel_name">المؤقت النشط</string>
     <string name="notification_channel_desc">إشعار دائم يعرض العد التنازلي المباشر وأزرار التحكم السريع للمؤقت.</string>
+    <string name="notification_alert_channel_name">تنبيهات انتقال المراحل</string>
+    <string name="notification_alert_channel_desc">إشعارات هاتف عالية الأولوية تظهر فوراً عند انتقال كل مرحلة أو انتهاء المؤقت.</string>
+    <string name="notification_phase_started_title">المرحلة الآن: %1$s</string>
+    <string name="notification_completed_title">اكتمل المؤقت</string>
     <string name="notification_title_running">%1$s · %2$s</string>
     <string name="notification_title_paused">متوقف مؤقتاً · %1$s</string>
     <string name="notification_text_cycle">%1$s · %2$s</string>
@@ -115,11 +119,21 @@
     <string name="section_alerts">تنبيهات انتقال المراحل</string>
     <string name="setting_alarm_sound">صوت منبه عالٍ</string>
     <string name="setting_alarm_sound_desc">يعمل عبر قناة المنبه (Alarm Stream) لضمان وضوح الصوت.</string>
-    <string name="setting_alarm_tone">نغمة المنبه</string>
+    <string name="setting_alarm_tone">نغمة التنبيه</string>
+    <string name="tone_system_alarm">منبه الهاتف</string>
+    <string name="tone_system_notification">إشعار الهاتف</string>
+    <string name="tone_custom_ringtone">نغمة مخصصة من الهاتف</string>
     <string name="tone_industrial_siren">صافرة صناعية</string>
-    <string name="tone_dual_beep">صفارة ثلاثية واضحة</string>
-    <string name="tone_horn_pulse">نبضة بوق ميداني</string>
-    <string name="tone_system_alarm">نغمة منبه الجهاز</string>
+    <string name="tone_dual_beep">صفارة ثلاثية</string>
+    <string name="tone_horn_pulse">بوق ميداني</string>
+    <string name="pick_phone_ringtone">اختيار نغمة من الهاتف</string>
+    <string name="selected_ringtone_label">النغمة المختارة: %1$s</string>
+    <string name="setting_override_volume">رفع صوت التنبيهات تلقائياً</string>
+    <string name="setting_override_volume_desc">يرفع مستوى صوت المنبه مؤقتاً للدرجة المحددة أثناء التنبيه والنطق ثم يعيده كما كان.</string>
+    <string name="setting_alert_volume">مستوى صوت المنبه والنطق: %1$d%%</string>
+    <string name="tts_status_ready">محرك النطق جاهز</string>
+    <string name="tts_status_unavailable">محرك النطق غير مهيأ — اضغط لضبط إعدادات النطق</string>
+    <string name="open_tts_settings">إعدادات النطق</string>
     <string name="setting_vibration">اهتزاز قوي</string>
     <string name="setting_vibration_desc">نمط اهتزاز قوي عند بداية كل مرحلة جديدة.</string>
     <string name="setting_tts">النطق الصوتي (TTS)</string>

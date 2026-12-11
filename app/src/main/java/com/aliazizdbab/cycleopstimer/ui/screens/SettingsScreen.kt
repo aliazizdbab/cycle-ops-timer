@@ -27,9 +27,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,8 +38,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -77,10 +80,12 @@ fun AlarmToneChipRow(
     ) {
         AlarmTone.entries.forEach { tone ->
             val labelRes = when (tone) {
+                AlarmTone.SYSTEM_ALARM -> R.string.tone_system_alarm
+                AlarmTone.SYSTEM_NOTIFICATION -> R.string.tone_system_notification
+                AlarmTone.CUSTOM_RINGTONE -> R.string.tone_custom_ringtone
                 AlarmTone.INDUSTRIAL_SIREN -> R.string.tone_industrial_siren
                 AlarmTone.DUAL_BEEP -> R.string.tone_dual_beep
                 AlarmTone.HORN_PULSE -> R.string.tone_horn_pulse
-                AlarmTone.SYSTEM_ALARM -> R.string.tone_system_alarm
             }
             FilterChip(
                 selected = selected == tone,
@@ -94,10 +99,14 @@ fun AlarmToneChipRow(
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    isTtsReady: Boolean,
     updateUiState: UpdateUiState,
     onSetLanguage: (AppLanguage) -> Unit,
     onSetSoundEnabled: (Boolean) -> Unit,
     onSetAlarmTone: (AlarmTone) -> Unit,
+    onPickPhoneRingtone: () -> Unit,
+    onSetOverrideAlarmVolume: (Boolean) -> Unit,
+    onSetAlertVolumePercent: (Int) -> Unit,
     onSetVibrationEnabled: (Boolean) -> Unit,
     onSetTtsEnabled: (Boolean) -> Unit,
     onSetCountdownBeepEnabled: (Boolean) -> Unit,
@@ -188,8 +197,48 @@ fun SettingsScreen(
                 )
                 AlarmToneChipRow(
                     selected = settings.alarmTone,
-                    onSelect = onSetAlarmTone
+                    onSelect = { tone ->
+                        onSetAlarmTone(tone)
+                        if (tone == AlarmTone.CUSTOM_RINGTONE && settings.customRingtoneUri == null) {
+                            onPickPhoneRingtone()
+                        }
+                    }
                 )
+                OutlinedButton(
+                    onClick = onPickPhoneRingtone,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (!settings.customRingtoneName.isNullOrBlank()) {
+                            stringResource(R.string.selected_ringtone_label, settings.customRingtoneName)
+                        } else {
+                            stringResource(R.string.pick_phone_ringtone)
+                        }
+                    )
+                }
+            }
+            SettingsToggleRow(
+                title = stringResource(R.string.setting_override_volume),
+                description = stringResource(R.string.setting_override_volume_desc),
+                checked = settings.overrideAlarmVolume,
+                onCheckedChange = onSetOverrideAlarmVolume
+            )
+            if (settings.overrideAlarmVolume) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.setting_alert_volume, settings.alertVolumePercent),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = IndustrialColors.TextPrimary
+                    )
+                    Slider(
+                        value = settings.alertVolumePercent.toFloat(),
+                        onValueChange = { onSetAlertVolumePercent(it.roundToInt()) },
+                        valueRange = 20f..100f,
+                        steps = 7
+                    )
+                }
             }
             SettingsToggleRow(
                 title = stringResource(R.string.setting_vibration),
@@ -203,6 +252,22 @@ fun SettingsScreen(
                 checked = settings.ttsEnabled,
                 onCheckedChange = onSetTtsEnabled
             )
+            if (settings.ttsEnabled) {
+                HealthStatusRow(
+                    title = stringResource(R.string.setting_tts),
+                    subtitle = stringResource(
+                        if (isTtsReady) R.string.tts_status_ready else R.string.tts_status_unavailable
+                    ),
+                    isHealthy = isTtsReady,
+                    fixLabel = stringResource(R.string.open_tts_settings),
+                    onFix = {
+                        val intent = Intent("com.android.settings.TTS_SETTINGS")
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        }
+                    }
+                )
+            }
             SettingsToggleRow(
                 title = stringResource(R.string.setting_countdown_beep),
                 description = stringResource(R.string.setting_countdown_beep_desc),
@@ -210,13 +275,28 @@ fun SettingsScreen(
                 onCheckedChange = onSetCountdownBeepEnabled
             )
 
-            OutlinedButton(
-                onClick = { onTestAlert(ttsSample) },
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.test_alert_button))
+                Button(
+                    onClick = { onTestAlert(ttsSample) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.test_alert_button))
+                }
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent("com.android.settings.TTS_SETTINGS")
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.open_tts_settings))
+                }
             }
         }
 

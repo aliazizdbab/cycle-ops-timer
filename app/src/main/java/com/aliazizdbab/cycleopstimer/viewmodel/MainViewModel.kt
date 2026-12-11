@@ -45,6 +45,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updateManager = app.updateManager
 
     val timerState: StateFlow<TimerState> = timerController.timerState
+    val isTtsReady: StateFlow<Boolean> = alertManager.isTtsReady
 
     val presets: StateFlow<List<TimerPreset>> = repository.presetsFlow.stateIn(
         scope = viewModelScope,
@@ -138,6 +139,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAlarmTone(tone: AlarmTone) {
         viewModelScope.launch { repository.updateSettings { it.copy(alarmTone = tone) } }
+    }
+
+    fun setCustomRingtone(uri: String?, title: String?) {
+        viewModelScope.launch {
+            repository.updateSettings {
+                it.copy(
+                    alarmTone = if (uri != null) AlarmTone.CUSTOM_RINGTONE else it.alarmTone,
+                    customRingtoneUri = uri,
+                    customRingtoneName = title
+                )
+            }
+        }
+    }
+
+    fun setAlertVolumePercent(percent: Int) {
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(alertVolumePercent = percent.coerceIn(10, 100)) }
+        }
+    }
+
+    fun setOverrideAlarmVolume(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(overrideAlarmVolume = enabled) }
+        }
+    }
+
+    fun reinitializeTtsIfNeeded() {
+        alertManager.reinitializeTtsIfNeeded()
     }
 
     fun setVibrationEnabled(enabled: Boolean) {

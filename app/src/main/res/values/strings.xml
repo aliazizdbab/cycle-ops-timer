@@ -37,6 +37,10 @@
     <!-- Notification -->
     <string name="notification_channel_name">Active Timer</string>
     <string name="notification_channel_desc">Persistent live countdown and quick controls for the running interval timer.</string>
+    <string name="notification_alert_channel_name">Phase Transition Alerts</string>
+    <string name="notification_alert_channel_desc">High-priority heads-up phone alerts whenever a timer phase changes or completes.</string>
+    <string name="notification_phase_started_title">Now: %1$s</string>
+    <string name="notification_completed_title">Timer Completed</string>
     <string name="notification_title_running">%1$s · %2$s</string>
     <string name="notification_title_paused">Paused · %1$s</string>
     <string name="notification_text_cycle">%1$s · %2$s</string>
@@ -116,10 +120,20 @@
     <string name="setting_alarm_sound">Loud Alarm Sound</string>
     <string name="setting_alarm_sound_desc">Plays on Android Alarm audio stream so it stays clearly audible.</string>
     <string name="setting_alarm_tone">Alarm Tone</string>
+    <string name="tone_system_alarm">Phone Alarm</string>
+    <string name="tone_system_notification">Phone Notification</string>
+    <string name="tone_custom_ringtone">Custom Phone Sound</string>
     <string name="tone_industrial_siren">Industrial Siren</string>
-    <string name="tone_dual_beep">High-Contrast Triple Beep</string>
-    <string name="tone_horn_pulse">Rig Horn Pulse</string>
-    <string name="tone_system_alarm">Device Default Alarm</string>
+    <string name="tone_dual_beep">Triple Beep</string>
+    <string name="tone_horn_pulse">Rig Horn</string>
+    <string name="pick_phone_ringtone">Choose Phone Alert Sound</string>
+    <string name="selected_ringtone_label">Selected: %1$s</string>
+    <string name="setting_override_volume">Boost Alert Volume Automatically</string>
+    <string name="setting_override_volume_desc">Temporarily raises Alarm volume to your target level during phase alerts and TTS, then restores it.</string>
+    <string name="setting_alert_volume">Alert &amp; Voice Volume: %1$d%%</string>
+    <string name="tts_status_ready">Speech Engine Ready</string>
+    <string name="tts_status_unavailable">Speech Engine Not Ready — tap to configure TTS</string>
+    <string name="open_tts_settings">TTS Settings</string>
     <string name="setting_vibration">Strong Vibration</string>
     <string name="setting_vibration_desc">Heavy industrial vibration burst on every phase change.</string>
     <string name="setting_tts">Voice Announcement (TTS)</string>

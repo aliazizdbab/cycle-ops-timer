@@ -36,7 +36,9 @@ class TimerForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "cycle_ops_active_timer"
+        const val CHANNEL_ID_ALERTS = "cycle_ops_phase_alerts"
         const val NOTIFICATION_ID = 1001
+        const val ALERT_NOTIFICATION_ID = 1002
         private const val ALARM_REQUEST_CODE = 2001
 
         const val ACTION_START = "com.aliazizdbab.cycleopstimer.action.START"
@@ -410,7 +412,7 @@ class TimerForegroundService : Service() {
                     val settings = repository.getSettings()
                     val alerts = TimerMath.resolveAlerts(updated.preset, settings)
                     if (alerts.countdownBeepEnabled) {
-                        alertManager.playCountdownBeep(wholeSeconds.toInt())
+                        alertManager.playCountdownBeep(wholeSeconds.toInt(), alerts)
                     }
                 }
             }
@@ -426,6 +428,11 @@ class TimerForegroundService : Service() {
 
         val settings = repository.getSettings()
         val alerts = TimerMath.resolveAlerts(completedState.preset, settings)
+        postPhaseAlertNotification(
+            title = getString(R.string.notification_completed_title),
+            body = completedState.preset.name,
+            accentColor = (completedState.currentPhase?.colorTag?.argbHex ?: 0xFF22C55EL).toInt()
+        )
         alertManager.triggerPhaseTransitionAlert(
             spokenText = getString(R.string.timer_completed_tts),
             config = alerts
@@ -437,6 +444,16 @@ class TimerForegroundService : Service() {
         val phase = newState.currentPhase ?: return
         val settings = repository.getSettings()
         val alerts = TimerMath.resolveAlerts(newState.preset, settings)
+        val cycleLabel = if (newState.preset.isInfiniteLoop) {
+            getString(R.string.cycle_infinite, newState.currentCycle)
+        } else {
+            getString(R.string.cycle_fixed, newState.currentCycle, newState.preset.targetCycles)
+        }
+        postPhaseAlertNotification(
+            title = getString(R.string.notification_phase_started_title, phase.name),
+            body = "${newState.preset.name} · $cycleLabel · ${TimerMath.formatDurationSeconds(phase.durationSeconds)}",
+            accentColor = phase.colorTag.argbHex.toInt()
+        )
         alertManager.triggerPhaseTransitionAlert(
             spokenText = phase.name,
             config = alerts
@@ -547,7 +564,7 @@ class TimerForegroundService : Service() {
     }
 
     private fun ensureNotificationChannel() {
-        val channel = NotificationChannel(
+        val ongoingChannel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_LOW
@@ -558,7 +575,47 @@ class TimerForegroundService : Service() {
             setSound(null, null)
             enableVibration(false)
         }
-        notificationManager.createNotificationChannel(channel)
+        notificationManager.createNotificationChannel(ongoingChannel)
+
+        // High-importance heads-up alert channel for phase transitions (banner + lockscreen + wearables;
+        // sound & vibration are played loudly on USAGE_ALARM by TimerAlertManager to prevent audio collision)
+        val alertChannel = NotificationChannel(
+            CHANNEL_ID_ALERTS,
+            getString(R.string.notification_alert_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = getString(R.string.notification_alert_channel_desc)
+            setShowBadge(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(null, null)
+            enableVibration(false)
+        }
+        notificationManager.createNotificationChannel(alertChannel)
+    }
+
+    private fun postPhaseAlertNotification(title: String, body: String, accentColor: Int) {
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            this,
+            105,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alertNotif = NotificationCompat.Builder(this, CHANNEL_ID_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification_timer)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setColor(accentColor)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setTimeoutAfter(8_000L)
+            .setContentIntent(pi)
+            .build()
+        notificationManager.notify(ALERT_NOTIFICATION_ID, alertNotif)
     }
 
     private fun buildNotification(state: TimerState): Notification {

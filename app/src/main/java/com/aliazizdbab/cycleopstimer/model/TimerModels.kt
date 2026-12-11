@@ -17,10 +17,12 @@ enum class PhaseColorTag(val argbHex: Long, val surfaceTintHex: Long) {
 
 @Serializable
 enum class AlarmTone {
+    SYSTEM_ALARM,
+    SYSTEM_NOTIFICATION,
+    CUSTOM_RINGTONE,
     INDUSTRIAL_SIREN,
     DUAL_BEEP,
-    HORN_PULSE,
-    SYSTEM_ALARM
+    HORN_PULSE
 }
 
 @Serializable
@@ -48,7 +50,8 @@ data class AlertOverrides(
     val vibrationEnabled: Boolean = true,
     val ttsEnabled: Boolean = true,
     val countdownBeepEnabled: Boolean = true,
-    val alarmTone: AlarmTone = AlarmTone.INDUSTRIAL_SIREN
+    val alarmTone: AlarmTone = AlarmTone.SYSTEM_ALARM,
+    val customRingtoneUri: String? = null
 )
 
 @Serializable
@@ -69,7 +72,11 @@ data class AppSettings(
     val vibrationEnabled: Boolean = true,
     val ttsEnabled: Boolean = true,
     val countdownBeepEnabled: Boolean = true,
-    val alarmTone: AlarmTone = AlarmTone.INDUSTRIAL_SIREN,
+    val alarmTone: AlarmTone = AlarmTone.SYSTEM_ALARM,
+    val customRingtoneUri: String? = null,
+    val customRingtoneName: String? = null,
+    val alertVolumePercent: Int = 100,
+    val overrideAlarmVolume: Boolean = true,
     val keepScreenOn: Boolean = true,
     val showOverLockScreen: Boolean = true,
     val autoCheckUpdatesOnLaunch: Boolean = true
@@ -80,7 +87,10 @@ data class EffectiveAlertConfig(
     val vibrationEnabled: Boolean,
     val ttsEnabled: Boolean,
     val countdownBeepEnabled: Boolean,
-    val alarmTone: AlarmTone
+    val alarmTone: AlarmTone,
+    val customRingtoneUri: String? = null,
+    val alertVolumePercent: Int = 100,
+    val overrideAlarmVolume: Boolean = true
 )
 
 enum class TimerRunStatus {

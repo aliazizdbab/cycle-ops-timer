@@ -1,8 +1,12 @@
 package com.aliazizdbab.cycleopstimer
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -62,8 +66,26 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* handled dynamically on settings resume */ }
 
+    private val ringtonePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (uri != null) {
+                val title = runCatching { RingtoneManager.getRingtone(this, uri)?.getTitle(this) }.getOrNull()
+                viewModel.setCustomRingtone(uri.toString(), title)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_ALARM
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
 
@@ -82,9 +104,30 @@ class MainActivity : AppCompatActivity() {
                 },
                 onRequestNotificationPermission = {
                     requestOrOpenNotificationSettings()
+                },
+                onPickPhoneRingtone = { currentUri ->
+                    launchPhoneRingtonePicker(currentUri)
                 }
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.reinitializeTtsIfNeeded()
+    }
+
+    private fun launchPhoneRingtonePicker(currentUriString: String?) {
+        val existingUri = currentUriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, getString(R.string.pick_phone_ringtone))
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+        }
+        runCatching { ringtonePickerLauncher.launch(intent) }
     }
 
     private fun applyWindowFlags(keepScreenOn: Boolean, showWhenLocked: Boolean) {
@@ -146,12 +189,14 @@ private fun CycleOpsAppRoot(
     onWindowFlagsChanged: (keepScreenOn: Boolean, showWhenLocked: Boolean) -> Unit,
     onInstallApk: (java.io.File) -> Unit,
     onOpenUnknownSourcesSettings: () -> Unit,
-    onRequestNotificationPermission: () -> Unit
+    onRequestNotificationPermission: () -> Unit,
+    onPickPhoneRingtone: (String?) -> Unit
 ) {
     val timerState by viewModel.timerState.collectAsStateWithLifecycle()
     val presets by viewModel.presets.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
+    val isTtsReady by viewModel.isTtsReady.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(MainTab.TIMER) }
     var editingPreset by remember { mutableStateOf<TimerPreset?>(null) }
@@ -284,10 +329,14 @@ private fun CycleOpsAppRoot(
 
                         MainTab.SETTINGS -> SettingsScreen(
                             settings = settings,
+                            isTtsReady = isTtsReady,
                             updateUiState = updateUiState,
                             onSetLanguage = viewModel::setLanguage,
                             onSetSoundEnabled = viewModel::setSoundEnabled,
                             onSetAlarmTone = viewModel::setAlarmTone,
+                            onPickPhoneRingtone = { onPickPhoneRingtone(settings.customRingtoneUri) },
+                            onSetOverrideAlarmVolume = viewModel::setOverrideAlarmVolume,
+                            onSetAlertVolumePercent = viewModel::setAlertVolumePercent,
                             onSetVibrationEnabled = viewModel::setVibrationEnabled,
                             onSetTtsEnabled = viewModel::setTtsEnabled,
                             onSetCountdownBeepEnabled = viewModel::setCountdownBeepEnabled,
