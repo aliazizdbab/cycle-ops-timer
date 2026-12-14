@@ -126,6 +126,14 @@ class TimerServiceController(
         }
     }
 
+    fun resumeFromSession(sessionId: String) {
+        val intent = Intent(context, TimerForegroundService::class.java).apply {
+            action = TimerForegroundService.ACTION_RESUME_SESSION
+            putExtra(TimerForegroundService.EXTRA_SESSION_ID, sessionId)
+        }
+        ContextCompat.startForegroundService(context, intent)
+    }
+
     fun selectAndLoadPreset(preset: TimerPreset) {
         scope.launch {
             repository.selectPreset(preset.id)

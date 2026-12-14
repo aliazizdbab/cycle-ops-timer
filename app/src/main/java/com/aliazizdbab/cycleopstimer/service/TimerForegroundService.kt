@@ -18,10 +18,17 @@ import com.aliazizdbab.cycleopstimer.CycleOpsApplication
 import com.aliazizdbab.cycleopstimer.MainActivity
 import com.aliazizdbab.cycleopstimer.R
 import com.aliazizdbab.cycleopstimer.data.AppPreferencesRepository
+import com.aliazizdbab.cycleopstimer.data.SessionAccumulator
+import com.aliazizdbab.cycleopstimer.data.SessionHistoryRepository
 import com.aliazizdbab.cycleopstimer.engine.TimerMath
 import com.aliazizdbab.cycleopstimer.model.PersistedTimerSnapshot
+import com.aliazizdbab.cycleopstimer.model.PhaseColorTag
+import com.aliazizdbab.cycleopstimer.model.SessionEventType
+import com.aliazizdbab.cycleopstimer.model.SessionStatus
+import com.aliazizdbab.cycleopstimer.model.SessionTimelineEvent
 import com.aliazizdbab.cycleopstimer.model.TimerPreset
 import com.aliazizdbab.cycleopstimer.model.TimerRunStatus
+import com.aliazizdbab.cycleopstimer.model.TimerSessionRecord
 import com.aliazizdbab.cycleopstimer.model.TimerState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +56,7 @@ class TimerForegroundService : Service() {
         const val ACTION_NEXT_PHASE = "com.aliazizdbab.cycleopstimer.action.NEXT_PHASE"
         const val ACTION_PREV_PHASE = "com.aliazizdbab.cycleopstimer.action.PREV_PHASE"
         const val ACTION_SET_REMAINING = "com.aliazizdbab.cycleopstimer.action.SET_REMAINING"
+        const val ACTION_RESUME_SESSION = "com.aliazizdbab.cycleopstimer.action.RESUME_SESSION"
         const val ACTION_LOAD_PRESET = "com.aliazizdbab.cycleopstimer.action.LOAD_PRESET"
         const val ACTION_SYNC_PRESET = "com.aliazizdbab.cycleopstimer.action.SYNC_PRESET"
         const val ACTION_RESTORE = "com.aliazizdbab.cycleopstimer.action.RESTORE"
@@ -56,11 +64,13 @@ class TimerForegroundService : Service() {
 
         const val EXTRA_PRESET_ID = "extra_preset_id"
         const val EXTRA_REMAINING_MILLIS = "extra_remaining_millis"
+        const val EXTRA_SESSION_ID = "extra_session_id"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var repository: AppPreferencesRepository
+    private lateinit var historyRepository: SessionHistoryRepository
     private lateinit var controller: TimerServiceController
     private lateinit var alertManager: TimerAlertManager
     private lateinit var notificationManager: NotificationManager
@@ -73,10 +83,15 @@ class TimerForegroundService : Service() {
     private var lastCountdownBeepSecond: Int = -1
     private var isInForeground: Boolean = false
 
+    private var activeSession: TimerSessionRecord? = null
+    private var segmentStartElapsedMs: Long = 0L
+    private var lastCheckpointSaveElapsedMs: Long = 0L
+
     override fun onCreate() {
         super.onCreate()
         val app = application as CycleOpsApplication
         repository = app.repository
+        historyRepository = app.historyRepository
         controller = app.timerController
         alertManager = app.alertManager
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -91,9 +106,16 @@ class TimerForegroundService : Service() {
         val action = intent?.action
         val presetId = intent?.getStringExtra(EXTRA_PRESET_ID)
         val remainingMillisExtra = intent?.getLongExtra(EXTRA_REMAINING_MILLIS, -1L) ?: -1L
+        val sessionIdExtra = intent?.getStringExtra(EXTRA_SESSION_ID)
 
         // Ensure foreground promotion happens immediately on foreground-started commands
-        if (action == ACTION_START || action == ACTION_RESUME || action == ACTION_RESTORE || action == ACTION_ALARM_WAKEUP || action == null) {
+        if (action == ACTION_START ||
+            action == ACTION_RESUME ||
+            action == ACTION_RESUME_SESSION ||
+            action == ACTION_RESTORE ||
+            action == ACTION_ALARM_WAKEUP ||
+            action == null
+        ) {
             promoteToForeground(controller.timerState.value)
         }
 
@@ -102,6 +124,7 @@ class TimerForegroundService : Service() {
                 ACTION_START -> handleStart(presetId)
                 ACTION_PAUSE -> handlePause()
                 ACTION_RESUME -> handleResume()
+                ACTION_RESUME_SESSION -> handleResumeSession(sessionIdExtra)
                 ACTION_RESET -> handleReset()
                 ACTION_STOP -> handleStop()
                 ACTION_NEXT_PHASE -> handleNextPhase()
@@ -126,6 +149,10 @@ class TimerForegroundService : Service() {
 
     private suspend fun handleStart(presetId: String?) {
         val current = controller.timerState.value
+        if (activeSession != null) {
+            finalizeActiveSession(current, SessionStatus.STOPPED)
+        }
+
         val preset = resolvePreset(presetId)
         val initial = if (current.status == TimerRunStatus.IDLE && current.preset.id == preset.id) {
             current.copy(status = TimerRunStatus.RUNNING)
@@ -133,9 +160,22 @@ class TimerForegroundService : Service() {
             TimerMath.initialState(preset).copy(status = TimerRunStatus.RUNNING)
         }
         val nowElapsed = SystemClock.elapsedRealtime()
+        val nowWall = System.currentTimeMillis()
         phaseEndElapsedRealtimeMs = nowElapsed + initial.remainingMillis
         lastCountdownBeepSecond = -1
         lastNotificationSeconds = -1L
+
+        val newSession = SessionAccumulator.createNewSession(
+            preset = preset,
+            phaseIndex = initial.currentPhaseIndex,
+            cycle = initial.currentCycle,
+            remainingMillis = initial.remainingMillis,
+            nowWallMs = nowWall
+        )
+        activeSession = newSession
+        segmentStartElapsedMs = nowElapsed
+        lastCheckpointSaveElapsedMs = nowElapsed
+        historyRepository.upsertSession(newSession)
 
         controller.publishState(initial)
         promoteToForeground(initial)
@@ -155,6 +195,98 @@ class TimerForegroundService : Service() {
         }
     }
 
+    private suspend fun handleResumeSession(sessionId: String?) {
+        if (sessionId.isNullOrBlank()) {
+            stopForegroundAndSelf()
+            return
+        }
+        val target = historyRepository.getSessionById(sessionId)
+        if (target == null) {
+            stopForegroundAndSelf()
+            return
+        }
+
+        val current = controller.timerState.value
+        if (activeSession != null && activeSession?.id != target.id) {
+            finalizeActiveSession(current, SessionStatus.STOPPED)
+        }
+
+        tickerJob?.cancel()
+        cancelExactPhaseAlarm()
+        alertManager.cancelActiveAlert()
+
+        val presets = repository.getPresets()
+        val liveMatch = presets.firstOrNull { it.id == target.presetId }
+        val preset = if (liveMatch != null && target.currentPhaseIndex in liveMatch.phases.indices) {
+            liveMatch
+        } else {
+            target.presetSnapshot
+        }
+        repository.selectPreset(preset.id)
+
+        val safeIdx = target.currentPhaseIndex.coerceIn(0, (preset.phases.size - 1).coerceAtLeast(0))
+        val phase = preset.phases.getOrNull(safeIdx)
+        val phaseDur = phase?.durationMillis ?: target.phaseDurationMillisAtCheckpoint.coerceAtLeast(1_000L)
+        val remaining = target.remainingMillisAtCheckpoint.coerceIn(1_000L, phaseDur)
+        val cycle = target.currentCycle.coerceAtLeast(1)
+
+        val resumedState = TimerState(
+            preset = preset,
+            currentPhaseIndex = safeIdx,
+            currentCycle = cycle,
+            remainingMillis = remaining,
+            phaseDurationMillis = phaseDur,
+            status = TimerRunStatus.RUNNING
+        )
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowWall = System.currentTimeMillis()
+        phaseEndElapsedRealtimeMs = nowElapsed + remaining
+        lastCountdownBeepSecond = -1
+        lastNotificationSeconds = -1L
+
+        val resumeEvent = SessionTimelineEvent(
+            timestampMs = nowWall,
+            type = SessionEventType.RESUMED,
+            phaseName = phase?.name ?: target.currentPhaseName,
+            phaseColorTag = phase?.colorTag ?: PhaseColorTag.GREEN,
+            cycleNumber = cycle,
+            remainingMillis = remaining
+        )
+        val reopened = target.copy(
+            presetName = preset.name,
+            presetSnapshot = preset,
+            status = SessionStatus.ACTIVE,
+            endedAtMs = null,
+            lastUpdatedAtMs = nowWall,
+            currentPhaseIndex = safeIdx,
+            currentPhaseName = phase?.name ?: target.currentPhaseName,
+            currentCycle = cycle,
+            remainingMillisAtCheckpoint = remaining,
+            phaseDurationMillisAtCheckpoint = phaseDur,
+            events = target.events + resumeEvent
+        )
+        activeSession = reopened
+        segmentStartElapsedMs = nowElapsed
+        lastCheckpointSaveElapsedMs = nowElapsed
+        historyRepository.upsertSession(reopened)
+
+        controller.publishState(resumedState)
+        promoteToForeground(resumedState)
+        persistSnapshot(resumedState)
+        scheduleExactPhaseAlarm(phaseEndElapsedRealtimeMs)
+        startTickerLoop()
+
+        val settings = repository.getSettings()
+        val alerts = TimerMath.resolveAlerts(preset, settings)
+        if (alerts.ttsEnabled && phase != null) {
+            alertManager.triggerPhaseTransitionAlert(
+                spokenText = phase.name,
+                config = alerts.copy(soundEnabled = false, vibrationEnabled = false)
+            )
+        }
+    }
+
     private suspend fun handlePause() {
         val current = controller.timerState.value
         if (current.status != TimerRunStatus.RUNNING) return
@@ -168,6 +300,7 @@ class TimerForegroundService : Service() {
             remainingMillis = remaining,
             status = TimerRunStatus.PAUSED
         )
+        recordPauseInSession(paused)
         controller.publishState(paused)
         persistSnapshot(paused)
         promoteToForeground(paused)
@@ -188,6 +321,7 @@ class TimerForegroundService : Service() {
         lastNotificationSeconds = -1L
 
         val resumed = current.copy(status = TimerRunStatus.RUNNING)
+        recordResumeInSession(resumed, nowElapsed)
         controller.publishState(resumed)
         promoteToForeground(resumed)
         persistSnapshot(resumed)
@@ -201,6 +335,9 @@ class TimerForegroundService : Service() {
         alertManager.cancelActiveAlert()
 
         val current = controller.timerState.value
+        if (activeSession != null) {
+            finalizeActiveSession(current, SessionStatus.STOPPED)
+        }
         val fresh = TimerMath.initialState(current.preset)
         controller.publishState(fresh)
         repository.saveTimerSnapshot(null)
@@ -215,15 +352,25 @@ class TimerForegroundService : Service() {
         val current = controller.timerState.value
         val result = TimerMath.skipToNextPhase(current)
         if (result.completed) {
-            completeTimerRun(result.state)
+            completeTimerRun(result.state, finishingState = current)
             return
         }
+        recordPhaseChangeInSession(
+            previousState = current,
+            nextState = result.state,
+            eventType = SessionEventType.PHASE_SKIPPED_NEXT
+        )
         applyPhaseSwitch(result.state, triggerAlerts = result.state.status == TimerRunStatus.RUNNING)
     }
 
     private suspend fun handlePrevPhase() {
         val current = controller.timerState.value
         val prev = TimerMath.skipToPreviousPhase(current)
+        recordPhaseChangeInSession(
+            previousState = current,
+            nextState = prev,
+            eventType = SessionEventType.PHASE_SKIPPED_PREV
+        )
         applyPhaseSwitch(prev, triggerAlerts = false)
     }
 
@@ -236,6 +383,7 @@ class TimerForegroundService : Service() {
 
         lastCountdownBeepSecond = -1
         lastNotificationSeconds = -1L
+        recordManualAdjustInSession(current, updated)
         controller.publishState(updated)
 
         if (updated.status == TimerRunStatus.RUNNING) {
@@ -253,6 +401,10 @@ class TimerForegroundService : Service() {
         tickerJob?.cancel()
         cancelExactPhaseAlarm()
         alertManager.cancelActiveAlert()
+        val current = controller.timerState.value
+        if (activeSession != null) {
+            finalizeActiveSession(current, SessionStatus.STOPPED)
+        }
         val preset = resolvePreset(presetId)
         val fresh = TimerMath.initialState(preset)
         controller.publishState(fresh)
@@ -294,6 +446,10 @@ class TimerForegroundService : Service() {
         val safeIdx = snapshot.currentPhaseIndex.coerceIn(0, (preset.phases.size - 1).coerceAtLeast(0))
         val phaseDur = preset.phases.getOrNull(safeIdx)?.durationMillis ?: 0L
 
+        if (activeSession == null && !snapshot.activeSessionId.isNullOrBlank()) {
+            activeSession = historyRepository.getSessionById(snapshot.activeSessionId)
+        }
+
         when (snapshot.statusName) {
             TimerRunStatus.RUNNING.name -> {
                 val nowElapsed = SystemClock.elapsedRealtime()
@@ -317,12 +473,22 @@ class TimerForegroundService : Service() {
                         status = TimerRunStatus.RUNNING
                     )
                     phaseEndElapsedRealtimeMs = nowElapsed + restored.remainingMillis
+                    segmentStartElapsedMs = nowElapsed
+                    lastCheckpointSaveElapsedMs = nowElapsed
                     controller.publishState(restored)
                     promoteToForeground(restored)
                     scheduleExactPhaseAlarm(phaseEndElapsedRealtimeMs)
                     startTickerLoop()
                 } else {
                     val overdue = (-remaining).coerceAtLeast(0L)
+                    val preAdvanceState = TimerState(
+                        preset = preset,
+                        currentPhaseIndex = safeIdx,
+                        currentCycle = snapshot.currentCycle.coerceAtLeast(1),
+                        remainingMillis = 0L,
+                        phaseDurationMillis = phaseDur,
+                        status = TimerRunStatus.RUNNING
+                    )
                     val advance = TimerMath.advancePastPhaseBoundary(
                         preset = preset,
                         currentPhaseIndex = safeIdx,
@@ -330,9 +496,16 @@ class TimerForegroundService : Service() {
                         overdueMillis = overdue
                     )
                     if (advance.completed) {
-                        completeTimerRun(advance.state)
+                        completeTimerRun(advance.state, finishingState = preAdvanceState)
                     } else {
                         phaseEndElapsedRealtimeMs = nowElapsed + advance.state.remainingMillis
+                        segmentStartElapsedMs = nowElapsed
+                        lastCheckpointSaveElapsedMs = nowElapsed
+                        recordPhaseChangeInSession(
+                            previousState = preAdvanceState,
+                            nextState = advance.state,
+                            eventType = SessionEventType.PHASE_CHANGED
+                        )
                         controller.publishState(advance.state)
                         promoteToForeground(advance.state)
                         persistSnapshot(advance.state)
@@ -351,6 +524,7 @@ class TimerForegroundService : Service() {
                     phaseDurationMillis = phaseDur,
                     status = TimerRunStatus.PAUSED
                 )
+                segmentStartElapsedMs = 0L
                 controller.publishState(paused)
                 promoteToForeground(paused)
             }
@@ -417,11 +591,16 @@ class TimerForegroundService : Service() {
                 overdueMillis = overdue
             )
             if (advance.completed) {
-                completeTimerRun(advance.state)
+                completeTimerRun(advance.state, finishingState = current)
             } else {
                 phaseEndElapsedRealtimeMs = nowElapsed + advance.state.remainingMillis
                 lastCountdownBeepSecond = -1
                 lastNotificationSeconds = -1L
+                recordPhaseChangeInSession(
+                    previousState = current,
+                    nextState = advance.state,
+                    eventType = SessionEventType.PHASE_CHANGED
+                )
                 controller.publishState(advance.state)
                 persistSnapshot(advance.state)
                 scheduleExactPhaseAlarm(phaseEndElapsedRealtimeMs)
@@ -431,6 +610,12 @@ class TimerForegroundService : Service() {
         } else {
             val updated = current.copy(remainingMillis = remaining)
             controller.publishState(updated)
+
+            // Periodically checkpoint active session every 30s so battery loss preserves progress
+            if (activeSession != null && nowElapsed - lastCheckpointSaveElapsedMs >= 30_000L) {
+                lastCheckpointSaveElapsedMs = nowElapsed
+                checkpointActiveSession(updated)
+            }
 
             val wholeSeconds = (remaining + 999L) / 1000L
             if (wholeSeconds != lastNotificationSeconds) {
@@ -450,10 +635,16 @@ class TimerForegroundService : Service() {
         }
     }
 
-    private suspend fun completeTimerRun(completedState: TimerState) {
+    private suspend fun completeTimerRun(
+        completedState: TimerState,
+        finishingState: TimerState = completedState
+    ) {
         tickerJob?.cancel()
         cancelExactPhaseAlarm()
         acquireTransitionWakeLock()
+        if (activeSession != null) {
+            finalizeActiveSession(finishingState, SessionStatus.COMPLETED, completedState)
+        }
         controller.publishState(completedState)
         repository.saveTimerSnapshot(null)
 
@@ -469,6 +660,228 @@ class TimerForegroundService : Service() {
             config = alerts
         )
         stopForegroundAndSelf()
+    }
+
+    private fun flushRunningSegmentInto(
+        session: TimerSessionRecord,
+        state: TimerState,
+        restartClock: Boolean
+    ): TimerSessionRecord {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val delta = if (segmentStartElapsedMs > 0L) {
+            (nowElapsed - segmentStartElapsedMs).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        segmentStartElapsedMs = if (restartClock) nowElapsed else 0L
+        val phase = state.currentPhase ?: return session
+        return SessionAccumulator.addActiveSegment(
+            record = session,
+            phaseName = phase.name,
+            colorTag = phase.colorTag,
+            elapsedMillis = delta
+        )
+    }
+
+    private suspend fun checkpointActiveSession(state: TimerState) {
+        val current = activeSession ?: return
+        val nowWall = System.currentTimeMillis()
+        val flushed = flushRunningSegmentInto(current, state, restartClock = true).copy(
+            lastUpdatedAtMs = nowWall,
+            currentPhaseIndex = state.currentPhaseIndex,
+            currentPhaseName = state.currentPhase?.name ?: current.currentPhaseName,
+            currentCycle = state.currentCycle,
+            completedCycles = (state.currentCycle - 1).coerceAtLeast(current.completedCycles),
+            remainingMillisAtCheckpoint = state.remainingMillis,
+            phaseDurationMillisAtCheckpoint = state.phaseDurationMillis
+        )
+        activeSession = flushed
+        historyRepository.upsertSession(flushed)
+    }
+
+    private suspend fun recordPauseInSession(pausedState: TimerState) {
+        val current = activeSession ?: return
+        val nowWall = System.currentTimeMillis()
+        val phase = pausedState.currentPhase
+        val event = SessionTimelineEvent(
+            timestampMs = nowWall,
+            type = SessionEventType.PAUSED,
+            phaseName = phase?.name ?: current.currentPhaseName,
+            phaseColorTag = phase?.colorTag ?: PhaseColorTag.GREEN,
+            cycleNumber = pausedState.currentCycle,
+            remainingMillis = pausedState.remainingMillis
+        )
+        val updated = flushRunningSegmentInto(current, pausedState, restartClock = false).copy(
+            status = SessionStatus.PAUSED,
+            lastUpdatedAtMs = nowWall,
+            currentPhaseIndex = pausedState.currentPhaseIndex,
+            currentPhaseName = phase?.name ?: current.currentPhaseName,
+            currentCycle = pausedState.currentCycle,
+            remainingMillisAtCheckpoint = pausedState.remainingMillis,
+            phaseDurationMillisAtCheckpoint = pausedState.phaseDurationMillis,
+            events = current.events + event
+        )
+        activeSession = updated
+        historyRepository.upsertSession(updated)
+    }
+
+    private suspend fun recordResumeInSession(resumedState: TimerState, nowElapsed: Long) {
+        val current = activeSession ?: return
+        val nowWall = System.currentTimeMillis()
+        val phase = resumedState.currentPhase
+        val event = SessionTimelineEvent(
+            timestampMs = nowWall,
+            type = SessionEventType.RESUMED,
+            phaseName = phase?.name ?: current.currentPhaseName,
+            phaseColorTag = phase?.colorTag ?: PhaseColorTag.GREEN,
+            cycleNumber = resumedState.currentCycle,
+            remainingMillis = resumedState.remainingMillis
+        )
+        segmentStartElapsedMs = nowElapsed
+        lastCheckpointSaveElapsedMs = nowElapsed
+        val updated = current.copy(
+            status = SessionStatus.ACTIVE,
+            endedAtMs = null,
+            lastUpdatedAtMs = nowWall,
+            currentPhaseIndex = resumedState.currentPhaseIndex,
+            currentPhaseName = phase?.name ?: current.currentPhaseName,
+            currentCycle = resumedState.currentCycle,
+            remainingMillisAtCheckpoint = resumedState.remainingMillis,
+            phaseDurationMillisAtCheckpoint = resumedState.phaseDurationMillis,
+            events = current.events + event
+        )
+        activeSession = updated
+        historyRepository.upsertSession(updated)
+    }
+
+    private suspend fun recordPhaseChangeInSession(
+        previousState: TimerState,
+        nextState: TimerState,
+        eventType: SessionEventType
+    ) {
+        val current = activeSession ?: return
+        val nowWall = System.currentTimeMillis()
+        val isRunning = nextState.status == TimerRunStatus.RUNNING
+        var updated = flushRunningSegmentInto(current, previousState, restartClock = isRunning)
+
+        val nextPhase = nextState.currentPhase
+        val newEvents = mutableListOf<SessionTimelineEvent>()
+        val cycleIncremented = nextState.currentCycle > previousState.currentCycle
+
+        if (cycleIncremented && eventType == SessionEventType.PHASE_CHANGED) {
+            newEvents.add(
+                SessionTimelineEvent(
+                    timestampMs = nowWall,
+                    type = SessionEventType.CYCLE_COMPLETED,
+                    phaseName = nextPhase?.name ?: "",
+                    phaseColorTag = nextPhase?.colorTag ?: PhaseColorTag.GREEN,
+                    cycleNumber = nextState.currentCycle,
+                    remainingMillis = nextState.remainingMillis
+                )
+            )
+        } else {
+            newEvents.add(
+                SessionTimelineEvent(
+                    timestampMs = nowWall,
+                    type = eventType,
+                    phaseName = nextPhase?.name ?: "",
+                    phaseColorTag = nextPhase?.colorTag ?: PhaseColorTag.GREEN,
+                    cycleNumber = nextState.currentCycle,
+                    remainingMillis = nextState.remainingMillis
+                )
+            )
+        }
+
+        if (nextPhase != null) {
+            updated = SessionAccumulator.registerPhaseEntry(updated, nextPhase.name, nextPhase.colorTag)
+        }
+
+        val completedCount = (nextState.currentCycle - 1).coerceAtLeast(updated.completedCycles)
+        updated = updated.copy(
+            lastUpdatedAtMs = nowWall,
+            currentPhaseIndex = nextState.currentPhaseIndex,
+            currentPhaseName = nextPhase?.name ?: updated.currentPhaseName,
+            currentCycle = nextState.currentCycle,
+            completedCycles = completedCount,
+            remainingMillisAtCheckpoint = nextState.remainingMillis,
+            phaseDurationMillisAtCheckpoint = nextState.phaseDurationMillis,
+            events = updated.events + newEvents
+        )
+        activeSession = updated
+        lastCheckpointSaveElapsedMs = SystemClock.elapsedRealtime()
+        historyRepository.upsertSession(updated)
+    }
+
+    private suspend fun recordManualAdjustInSession(
+        beforeState: TimerState,
+        afterState: TimerState
+    ) {
+        val current = activeSession ?: return
+        val nowWall = System.currentTimeMillis()
+        val isRunning = afterState.status == TimerRunStatus.RUNNING
+        val flushed = flushRunningSegmentInto(current, beforeState, restartClock = isRunning)
+        val phase = afterState.currentPhase
+        val event = SessionTimelineEvent(
+            timestampMs = nowWall,
+            type = SessionEventType.MANUAL_ADJUST,
+            phaseName = phase?.name ?: current.currentPhaseName,
+            phaseColorTag = phase?.colorTag ?: PhaseColorTag.GREEN,
+            cycleNumber = afterState.currentCycle,
+            remainingMillis = afterState.remainingMillis,
+            previousRemainingMillis = beforeState.remainingMillis
+        )
+        val updated = flushed.copy(
+            lastUpdatedAtMs = nowWall,
+            remainingMillisAtCheckpoint = afterState.remainingMillis,
+            events = flushed.events + event
+        )
+        activeSession = updated
+        historyRepository.upsertSession(updated)
+    }
+
+    private suspend fun finalizeActiveSession(
+        lastActiveState: TimerState,
+        finalStatus: SessionStatus,
+        overrideFinalState: TimerState = lastActiveState
+    ) {
+        val current = activeSession ?: return
+        val nowWall = System.currentTimeMillis()
+        val flushed = flushRunningSegmentInto(current, lastActiveState, restartClock = false)
+        val phase = overrideFinalState.currentPhase
+        val remaining = if (finalStatus == SessionStatus.COMPLETED) {
+            0L
+        } else if (lastActiveState.status == TimerRunStatus.RUNNING) {
+            (phaseEndElapsedRealtimeMs - SystemClock.elapsedRealtime()).coerceAtLeast(1_000L)
+        } else {
+            overrideFinalState.remainingMillis.coerceAtLeast(1_000L)
+        }
+        val finalEvent = SessionTimelineEvent(
+            timestampMs = nowWall,
+            type = if (finalStatus == SessionStatus.COMPLETED) SessionEventType.COMPLETED else SessionEventType.STOPPED,
+            phaseName = phase?.name ?: current.currentPhaseName,
+            phaseColorTag = phase?.colorTag ?: PhaseColorTag.GREEN,
+            cycleNumber = overrideFinalState.currentCycle,
+            remainingMillis = remaining
+        )
+        val completedCycles = if (finalStatus == SessionStatus.COMPLETED) {
+            overrideFinalState.currentCycle
+        } else {
+            (overrideFinalState.currentCycle - 1).coerceAtLeast(flushed.completedCycles)
+        }
+        val finalized = flushed.copy(
+            status = finalStatus,
+            lastUpdatedAtMs = nowWall,
+            endedAtMs = nowWall,
+            currentPhaseIndex = overrideFinalState.currentPhaseIndex,
+            currentPhaseName = phase?.name ?: flushed.currentPhaseName,
+            currentCycle = overrideFinalState.currentCycle,
+            completedCycles = completedCycles,
+            remainingMillisAtCheckpoint = remaining,
+            phaseDurationMillisAtCheckpoint = overrideFinalState.phaseDurationMillis,
+            events = flushed.events + finalEvent
+        )
+        activeSession = null
+        historyRepository.finalizeOrDiscardSession(current.id, finalized)
     }
 
     private suspend fun fireTransitionAlerts(newState: TimerState) {
@@ -512,7 +925,8 @@ class TimerForegroundService : Service() {
                 statusName = state.status.name,
                 remainingMillisWhenPaused = remaining,
                 phaseEndElapsedRealtimeMs = if (state.status == TimerRunStatus.RUNNING) phaseEndElapsedRealtimeMs else 0L,
-                phaseEndWallClockMs = if (state.status == TimerRunStatus.RUNNING) nowWall + remaining else 0L
+                phaseEndWallClockMs = if (state.status == TimerRunStatus.RUNNING) nowWall + remaining else 0L,
+                activeSessionId = activeSession?.id
             )
         )
     }

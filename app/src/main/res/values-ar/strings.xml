@@ -5,6 +5,7 @@
     <!-- Navigation -->
     <string name="nav_timer">المؤقت</string>
     <string name="nav_presets">الإعدادات المسبقة</string>
+    <string name="nav_history">السجل</string>
     <string name="nav_settings">الإعدادات</string>
 
     <!-- Timer Screen -->
@@ -187,4 +188,47 @@
     <string name="update_error_prefix">فشل التحقق من التحديثات: %1$s</string>
     <string name="update_download_failed">فشل التنزيل: %1$s</string>
     <string name="timer_completed_tts">اكتملت جميع الدورات</string>
+
+    <!-- Operations History & Memory -->
+    <string name="history_title">سجل التشغيل والذاكرة</string>
+    <string name="history_filter_all">جميع الـ Presets</string>
+    <string name="history_empty_title">لا توجد عمليات مسجلة بعد</string>
+    <string name="history_empty_desc">عند تشغيل أي Preset سيُحفظ هنا تلقائياً بتوقيت البدء والانتهاء وعدد الدورات والخط الزمني التفصيلي لتعود إليه أو تستأنفه مستقبلاً.</string>
+    <string name="history_clear_all">مسح السجل</string>
+    <string name="history_clear_confirm_title">مسح جميع السجلات؟</string>
+    <string name="history_clear_confirm_msg">سيتم حذف جميع جلسات التشغيل المحفوظة نهائياً.</string>
+    <string name="history_delete_confirm_title">حذف سجل الجلسة؟</string>
+    <string name="history_delete_confirm_msg">هل تريد حذف سجل تشغيل "%1$s"؟</string>
+    <string name="history_status_active">نشط الآن</string>
+    <string name="history_status_paused">متوقف مؤقتاً</string>
+    <string name="history_status_stopped">متوقف</string>
+    <string name="history_status_completed">مكتمل</string>
+    <string name="history_cycles_summary">الدورة %1$d (%2$d مكتملة)</string>
+    <string name="history_active_duration">المدة الفعلية: %1$s</string>
+    <string name="history_checkpoint_label">توقف عند %1$s · متبقي %2$s</string>
+    <string name="history_resume_session">استئناف من هذه النقطة</string>
+    <string name="history_quick_resume_banner">استئناف آخر جلسة: الدورة %1$d · %2$s (متبقي %3$s)</string>
+    <string name="history_quick_resume_action">استئناف</string>
+    <string name="history_detail_title">تفاصيل الجلسة</string>
+    <string name="history_started_at">وقت البدء</string>
+    <string name="history_ended_at">وقت الانتهاء</string>
+    <string name="history_running_now">قيد التشغيل الآن</string>
+    <string name="history_phase_breakdown">ملخص المراحل</string>
+    <string name="history_audit_timeline">الخط الزمني للأحداث (%1$d حدث)</string>
+    <string name="history_note_label">ملاحظة المشغّل</string>
+    <string name="history_note_hint">أضف ملاحظة للوردية أو العمق أو العملية…</string>
+    <string name="history_save_note">حفظ الملاحظة</string>
+    <string name="history_share_text">مشاركة التقرير</string>
+    <string name="history_export_csv">تصدير CSV</string>
+    <string name="history_share_chooser">مشاركة تقرير التشغيل</string>
+    <string name="event_started">بدء التشغيل</string>
+    <string name="event_phase_changed">انتقال تلقائي للمرحلة</string>
+    <string name="event_skipped_next">تخطي للمرحلة التالية</string>
+    <string name="event_skipped_prev">رجوع للمرحلة السابقة</string>
+    <string name="event_cycle_completed">اكتمال دورة</string>
+    <string name="event_paused">إيقاف مؤقت</string>
+    <string name="event_resumed">استئناف التشغيل</string>
+    <string name="event_manual_adjust">تعديل يدوي من الدائرة</string>
+    <string name="event_stopped">إيقاف التشغيل</string>
+    <string name="event_completed">اكتمال جميع الدورات</string>
 </resources>

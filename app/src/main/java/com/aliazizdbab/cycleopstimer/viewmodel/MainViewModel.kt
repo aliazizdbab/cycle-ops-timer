@@ -12,6 +12,7 @@ import com.aliazizdbab.cycleopstimer.model.AlarmTone
 import com.aliazizdbab.cycleopstimer.model.AppLanguage
 import com.aliazizdbab.cycleopstimer.model.AppSettings
 import com.aliazizdbab.cycleopstimer.model.TimerPreset
+import com.aliazizdbab.cycleopstimer.model.TimerSessionRecord
 import com.aliazizdbab.cycleopstimer.model.TimerState
 import com.aliazizdbab.cycleopstimer.update.AppReleaseInfo
 import com.aliazizdbab.cycleopstimer.update.UpdateCheckResult
@@ -40,12 +41,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as CycleOpsApplication
     private val repository = app.repository
+    private val historyRepository = app.historyRepository
     private val timerController = app.timerController
     private val alertManager = app.alertManager
     val updateManager = app.updateManager
 
     val timerState: StateFlow<TimerState> = timerController.timerState
     val isTtsReady: StateFlow<Boolean> = alertManager.isTtsReady
+    val sessions: StateFlow<List<TimerSessionRecord>> = historyRepository.sessionsFlow
 
     val presets: StateFlow<List<TimerPreset>> = repository.presetsFlow.stateIn(
         scope = viewModelScope,
@@ -85,6 +88,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectPreset(preset: TimerPreset) {
         timerController.selectAndLoadPreset(preset)
+    }
+
+    // Operations History & Session Resume
+    fun resumeFromSession(sessionId: String) {
+        timerController.resumeFromSession(sessionId)
+    }
+
+    fun updateSessionNote(sessionId: String, note: String) {
+        viewModelScope.launch {
+            historyRepository.updateSessionNote(sessionId, note)
+        }
+    }
+
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            historyRepository.deleteSession(sessionId)
+        }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch {
+            val activeId = sessions.value.firstOrNull {
+                it.status == com.aliazizdbab.cycleopstimer.model.SessionStatus.ACTIVE ||
+                    it.status == com.aliazizdbab.cycleopstimer.model.SessionStatus.PAUSED
+            }?.id
+            historyRepository.clearAllSessions(keepActiveSessionId = activeId)
+        }
     }
 
     // Preset CRUD

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
@@ -74,6 +75,7 @@ import com.aliazizdbab.cycleopstimer.model.AppSettings
 import com.aliazizdbab.cycleopstimer.model.PhaseColorTag
 import com.aliazizdbab.cycleopstimer.model.TimerPreset
 import com.aliazizdbab.cycleopstimer.model.TimerRunStatus
+import com.aliazizdbab.cycleopstimer.model.TimerSessionRecord
 import com.aliazizdbab.cycleopstimer.model.TimerState
 import com.aliazizdbab.cycleopstimer.ui.components.CircularCountdownGauge
 import com.aliazizdbab.cycleopstimer.ui.theme.IndustrialColors
@@ -87,7 +89,9 @@ fun TimerScreen(
     presets: List<TimerPreset>,
     settings: AppSettings,
     updateUiState: UpdateUiState,
+    resumableSession: TimerSessionRecord?,
     onStartOrResume: () -> Unit,
+    onResumeFromHistorySession: (String) -> Unit,
     onPause: () -> Unit,
     onReset: () -> Unit,
     onNextPhase: () -> Unit,
@@ -195,6 +199,50 @@ fun TimerScreen(
                         text = stringResource(R.string.update_view),
                         style = MaterialTheme.typography.labelLarge,
                         color = accentColor
+                    )
+                }
+            }
+
+            // Non-intrusive quick-resume banner when IDLE and this preset has a saved stopped session
+            if (timerState.status == TimerRunStatus.IDLE && resumableSession != null && resumableSession.canResume) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(IndustrialColors.SurfaceElevated)
+                        .border(1.dp, IndustrialColors.Warning.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .clickable { onResumeFromHistorySession(resumableSession.id) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = IndustrialColors.Warning,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.history_quick_resume_banner,
+                                resumableSession.currentCycle,
+                                resumableSession.currentPhaseName,
+                                TimerMath.formatCountdown(resumableSession.remainingMillisAtCheckpoint)
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = IndustrialColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.history_quick_resume_action),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = IndustrialColors.Warning
                     )
                 }
             }

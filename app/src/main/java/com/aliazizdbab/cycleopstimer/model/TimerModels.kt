@@ -127,7 +127,8 @@ data class PersistedTimerSnapshot(
     val statusName: String,
     val remainingMillisWhenPaused: Long,
     val phaseEndElapsedRealtimeMs: Long,
-    val phaseEndWallClockMs: Long
+    val phaseEndWallClockMs: Long,
+    val activeSessionId: String? = null
 )
 
 object DefaultPresets {

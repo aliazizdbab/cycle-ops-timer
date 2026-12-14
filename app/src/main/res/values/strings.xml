@@ -5,6 +5,7 @@
     <!-- Navigation -->
     <string name="nav_timer">Timer</string>
     <string name="nav_presets">Presets</string>
+    <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Timer Screen -->
@@ -187,4 +188,47 @@
     <string name="update_error_prefix">Update check failed: %1$s</string>
     <string name="update_download_failed">Download failed: %1$s</string>
     <string name="timer_completed_tts">All cycles completed</string>
+
+    <!-- Operations History & Memory -->
+    <string name="history_title">Operations History</string>
+    <string name="history_filter_all">All Presets</string>
+    <string name="history_empty_title">No Operations Recorded Yet</string>
+    <string name="history_empty_desc">Every time you run a preset, its start/end timestamps, cycles, phase totals, and full audit timeline will be saved here automatically.</string>
+    <string name="history_clear_all">Clear History</string>
+    <string name="history_clear_confirm_title">Clear All History?</string>
+    <string name="history_clear_confirm_msg">This will permanently remove all saved session records.</string>
+    <string name="history_delete_confirm_title">Delete Session Record?</string>
+    <string name="history_delete_confirm_msg">Remove this recorded session for "%1$s"?</string>
+    <string name="history_status_active">ACTIVE</string>
+    <string name="history_status_paused">PAUSED</string>
+    <string name="history_status_stopped">STOPPED</string>
+    <string name="history_status_completed">COMPLETED</string>
+    <string name="history_cycles_summary">Cycle %1$d (%2$d completed)</string>
+    <string name="history_active_duration">Active: %1$s</string>
+    <string name="history_checkpoint_label">Stopped at %1$s · %2$s left</string>
+    <string name="history_resume_session">Resume From Here</string>
+    <string name="history_quick_resume_banner">Resume last: Cycle %1$d · %2$s (%3$s left)</string>
+    <string name="history_quick_resume_action">Resume</string>
+    <string name="history_detail_title">Session Details</string>
+    <string name="history_started_at">Started</string>
+    <string name="history_ended_at">Ended</string>
+    <string name="history_running_now">Running now</string>
+    <string name="history_phase_breakdown">Phase Breakdown</string>
+    <string name="history_audit_timeline">Audit Timeline (%1$d events)</string>
+    <string name="history_note_label">Operator Note</string>
+    <string name="history_note_hint">Add shift, well depth, or operational note…</string>
+    <string name="history_save_note">Save Note</string>
+    <string name="history_share_text">Share Report</string>
+    <string name="history_export_csv">Export CSV</string>
+    <string name="history_share_chooser">Share Operations Report</string>
+    <string name="event_started">Started</string>
+    <string name="event_phase_changed">Auto Phase Transition</string>
+    <string name="event_skipped_next">Skipped to Next Phase</string>
+    <string name="event_skipped_prev">Skipped to Previous Phase</string>
+    <string name="event_cycle_completed">Cycle Completed</string>
+    <string name="event_paused">Paused</string>
+    <string name="event_resumed">Resumed</string>
+    <string name="event_manual_adjust">Manual Ring Adjustment</string>
+    <string name="event_stopped">Stopped</string>
+    <string name="event_completed">All Cycles Completed</string>
 </resources>

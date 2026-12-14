@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
@@ -40,12 +41,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aliazizdbab.cycleopstimer.model.PhaseColorTag
+import com.aliazizdbab.cycleopstimer.model.SessionReportFormatter
 import com.aliazizdbab.cycleopstimer.model.TimerPreset
 import com.aliazizdbab.cycleopstimer.model.TimerRunStatus
+import com.aliazizdbab.cycleopstimer.model.TimerSessionRecord
 import com.aliazizdbab.cycleopstimer.ui.components.UpdateDialog
+import com.aliazizdbab.cycleopstimer.ui.screens.HistoryScreen
 import com.aliazizdbab.cycleopstimer.ui.screens.PresetEditorScreen
+import java.io.File
+import java.util.Locale
 import com.aliazizdbab.cycleopstimer.ui.screens.PresetsScreen
 import com.aliazizdbab.cycleopstimer.ui.screens.SettingsScreen
 import com.aliazizdbab.cycleopstimer.ui.screens.TimerScreen
@@ -55,7 +62,7 @@ import com.aliazizdbab.cycleopstimer.ui.theme.toColor
 import com.aliazizdbab.cycleopstimer.viewmodel.MainViewModel
 
 private enum class MainTab {
-    TIMER, PRESETS, SETTINGS
+    TIMER, PRESETS, HISTORY, SETTINGS
 }
 
 class MainActivity : AppCompatActivity() {
@@ -107,8 +114,43 @@ class MainActivity : AppCompatActivity() {
                 },
                 onPickPhoneRingtone = { currentUri ->
                     launchPhoneRingtonePicker(currentUri)
+                },
+                onShareSessionText = { session ->
+                    shareSessionTextReport(session)
+                },
+                onExportSessionCsv = { session ->
+                    exportSessionCsvReport(session)
                 }
             )
+        }
+    }
+
+    private fun shareSessionTextReport(session: TimerSessionRecord) {
+        val isArabic = Locale.getDefault().language.equals("ar", ignoreCase = true) ||
+            resources.configuration.locales[0]?.language.equals("ar", ignoreCase = true)
+        val report = SessionReportFormatter.formatPlainTextReport(session, isArabic = isArabic)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "${session.presetName} — Cycle Ops Timer")
+            putExtra(Intent.EXTRA_TEXT, report)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.history_share_chooser)))
+    }
+
+    private fun exportSessionCsvReport(session: TimerSessionRecord) {
+        runCatching {
+            val exportsDir = File(cacheDir, "exports").apply { mkdirs() }
+            val safePreset = session.presetName.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32).ifBlank { "session" }
+            val file = File(exportsDir, "CycleOps_${safePreset}_${session.startedAtMs}.csv")
+            file.writeText(SessionReportFormatter.formatCsvReport(session))
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "${session.presetName} CSV Log")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, getString(R.string.history_export_csv)))
         }
     }
 
@@ -190,10 +232,13 @@ private fun CycleOpsAppRoot(
     onInstallApk: (java.io.File) -> Unit,
     onOpenUnknownSourcesSettings: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
-    onPickPhoneRingtone: (String?) -> Unit
+    onPickPhoneRingtone: (String?) -> Unit,
+    onShareSessionText: (TimerSessionRecord) -> Unit,
+    onExportSessionCsv: (TimerSessionRecord) -> Unit
 ) {
     val timerState by viewModel.timerState.collectAsStateWithLifecycle()
     val presets by viewModel.presets.collectAsStateWithLifecycle()
+    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
     val isTtsReady by viewModel.isTtsReady.collectAsStateWithLifecycle()
@@ -265,6 +310,19 @@ private fun CycleOpsAppRoot(
                             )
                         )
                         NavigationBarItem(
+                            selected = currentTab == MainTab.HISTORY,
+                            onClick = { currentTab = MainTab.HISTORY },
+                            icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_history)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = activeAccent,
+                                selectedTextColor = activeAccent,
+                                indicatorColor = activeAccent.copy(alpha = 0.16f),
+                                unselectedIconColor = IndustrialColors.TextSecondary,
+                                unselectedTextColor = IndustrialColors.TextSecondary
+                            )
+                        )
+                        NavigationBarItem(
                             selected = currentTab == MainTab.SETTINGS,
                             onClick = { currentTab = MainTab.SETTINGS },
                             icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
@@ -286,21 +344,30 @@ private fun CycleOpsAppRoot(
                         .padding(innerPadding)
                 ) {
                     when (currentTab) {
-                        MainTab.TIMER -> TimerScreen(
-                            timerState = timerState,
-                            presets = presets,
-                            settings = settings,
-                            updateUiState = updateUiState,
-                            onStartOrResume = viewModel::startOrResume,
-                            onPause = viewModel::pause,
-                            onReset = viewModel::reset,
-                            onNextPhase = viewModel::nextPhase,
-                            onPreviousPhase = viewModel::previousPhase,
-                            onAdjustRemainingMillis = viewModel::adjustRemainingMillis,
-                            onSelectPreset = viewModel::selectPreset,
-                            onToggleKeepScreenOn = viewModel::setKeepScreenOn,
-                            onOpenUpdateDialog = viewModel::openUpdateDialog
-                        )
+                        MainTab.TIMER -> {
+                            val latestResumable = remember(sessions, timerState.preset.id) {
+                                sessions.firstOrNull {
+                                    it.presetId == timerState.preset.id && it.canResume
+                                }
+                            }
+                            TimerScreen(
+                                timerState = timerState,
+                                presets = presets,
+                                settings = settings,
+                                updateUiState = updateUiState,
+                                resumableSession = latestResumable,
+                                onStartOrResume = viewModel::startOrResume,
+                                onResumeFromHistorySession = viewModel::resumeFromSession,
+                                onPause = viewModel::pause,
+                                onReset = viewModel::reset,
+                                onNextPhase = viewModel::nextPhase,
+                                onPreviousPhase = viewModel::previousPhase,
+                                onAdjustRemainingMillis = viewModel::adjustRemainingMillis,
+                                onSelectPreset = viewModel::selectPreset,
+                                onToggleKeepScreenOn = viewModel::setKeepScreenOn,
+                                onOpenUpdateDialog = viewModel::openUpdateDialog
+                            )
+                        }
 
                         MainTab.PRESETS -> PresetsScreen(
                             presets = presets,
@@ -326,6 +393,19 @@ private fun CycleOpsAppRoot(
                             onDeletePreset = { preset, onCannotDeleteLast ->
                                 viewModel.deletePreset(preset.id, onCannotDeleteLast)
                             }
+                        )
+
+                        MainTab.HISTORY -> HistoryScreen(
+                            sessions = sessions,
+                            onResumeSession = { session ->
+                                viewModel.resumeFromSession(session.id)
+                                currentTab = MainTab.TIMER
+                            },
+                            onUpdateNote = viewModel::updateSessionNote,
+                            onDeleteSession = viewModel::deleteSession,
+                            onClearAll = viewModel::clearHistory,
+                            onShareTextReport = onShareSessionText,
+                            onExportCsvReport = onExportSessionCsv
                         )
 
                         MainTab.SETTINGS -> SettingsScreen(
